@@ -4,39 +4,124 @@ export class TrackSystem {
   constructor(scene) {
     this.scene = scene;
     this.points = [];
-    const cx = 650, cy = 390;
-    for (let i = 0; i < 96; i += 1) {
-      const t = (i / 96) * Math.PI * 2;
-      const radiusX = 380 + Math.sin(t * 3) * 38;
-      const radiusY = 230 + Math.cos(t * 2) * 26;
-      this.points.push({ x: cx + Math.cos(t) * radiusX, y: cy + Math.sin(t) * radiusY });
+    const cx = 650;
+    const cy = 390;
+    for (let i = 0; i < 128; i += 1) {
+      const t = (i / 128) * Math.PI * 2;
+      const hairpin = Math.exp(-Math.pow(Phaser.Math.Angle.Wrap(t - 4.7) / .28, 2)) * 72;
+      const chicane = Math.sin(t * 5) * 18;
+      this.points.push({
+        x: cx + Math.cos(t) * (374 + Math.sin(t * 3) * 48 - hairpin),
+        y: cy + Math.sin(t) * (228 + Math.cos(t * 2) * 35 + chicane),
+      });
     }
     this.draw();
   }
 
   draw() {
-    const g = this.scene.add.graphics();
-    g.lineStyle(112, 0x080b10).strokePoints(this.points, true);
-    g.lineStyle(98, 0x343945).strokePoints(this.points, true);
-    g.lineStyle(3, 0x7b818d, 0.36).strokePoints(this.points, true);
-    g.lineStyle(2, 0xc9ced6, 0.3).strokePoints(this.points, true);
-    for (let i = 0; i < this.points.length; i += 4) {
-      const p = this.points[i], next = this.points[(i + 1) % this.points.length];
-      const angle = Phaser.Math.Angle.Between(p.x, p.y, next.x, next.y);
-      const x = p.x - Math.cos(angle) * 47, y = p.y - Math.sin(angle) * 47;
-      g.fillStyle(i % 8 < 4 ? 0xff6b35 : 0xf1f4f8).fillRect(x - 5, y - 12, 10, 24).setRotation(angle);
+    const grass = this.scene.add.graphics();
+    grass.fillStyle(0x10251e).fillRect(0, 0, 1600, 900);
+    for (let i = 0; i < 180; i += 1) {
+      const x = Phaser.Math.Between(0, 1400);
+      const y = Phaser.Math.Between(0, 820);
+      grass.fillStyle(i % 3 ? 0x173326 : 0x245139, Phaser.Math.FloatBetween(.2, .55)).fillRect(x, y, Phaser.Math.Between(2, 9), 2);
     }
-    this.scene.add.text(650, 386, 'TOKYO\nDOCKS', { fontFamily: 'DM Mono', fontSize: '18px', color: '#657087', align: 'center', letterSpacing: 5 }).setOrigin(.5).setAlpha(.55);
-    for (let i = 0; i < 32; i += 1) {
-      const p = this.points[(i * 3 + 12) % this.points.length];
-      this.scene.add.rectangle(p.x + Phaser.Math.Between(-80, 80), p.y + Phaser.Math.Between(-80, 80), Phaser.Math.Between(8, 28), Phaser.Math.Between(3, 7), 0x263143, .8).setRotation(Phaser.Math.FloatBetween(0, 3));
+
+    const track = this.scene.add.graphics();
+    track.lineStyle(138, 0x6a5747).strokePoints(this.points, true);
+    track.lineStyle(124, 0x1a2023).strokePoints(this.points, true);
+    track.lineStyle(104, 0x353b42).strokePoints(this.points, true);
+    track.lineStyle(2, 0x8b9297, .55).strokePoints(this.points, true);
+    track.lineStyle(1, 0xc6cbd0, .3).strokePoints(this.points, true);
+
+    for (let i = 0; i < this.points.length; i += 1) {
+      const p = this.points[i];
+      const next = this.points[(i + 1) % this.points.length];
+      const angle = Phaser.Math.Angle.Between(p.x, p.y, next.x, next.y);
+      const normal = new Phaser.Math.Vector2(-Math.sin(angle), Math.cos(angle));
+      for (const side of [-1, 1]) {
+        const curb = { x: p.x + normal.x * side * 54, y: p.y + normal.y * side * 54 };
+        this.scene.add.rectangle(curb.x, curb.y, 10, 16, i % 8 < 4 ? 0xf2f2ed : 0xd94b35).setRotation(angle).setDepth(5);
+      }
+      if (i % 6 === 0) {
+        const dash = { x: p.x, y: p.y };
+        track.lineStyle(2, 0xe7ebdf, .42).lineBetween(dash.x - normal.x * 24, dash.y - normal.y * 24, dash.x + normal.x * 24, dash.y + normal.y * 24);
+      }
+    }
+
+    this.drawStartLine();
+    this.drawScenery();
+  }
+
+  drawStartLine() {
+    const p = this.points[3];
+    const next = this.points[4];
+    const angle = Phaser.Math.Angle.Between(p.x, p.y, next.x, next.y);
+    const normal = new Phaser.Math.Vector2(-Math.sin(angle), Math.cos(angle));
+    for (let i = -4; i < 5; i += 1) {
+      this.scene.add.rectangle(
+        p.x + normal.x * i * 11,
+        p.y + normal.y * i * 11,
+        11,
+        12,
+        i % 2 === 0 ? 0xf3f6f4 : 0x171c21,
+      ).setRotation(angle).setDepth(5);
+    }
+    this.scene.add.text(p.x + 20, p.y - 83, 'START / FINISH', { fontFamily: 'DM Mono', fontSize: '10px', color: '#ffb347', letterSpacing: 2 }).setRotation(angle);
+  }
+
+  drawScenery() {
+    for (let i = 0; i < 48; i += 1) {
+      const p = this.points[(i * 11 + 9) % this.points.length];
+      const angle = Phaser.Math.Angle.Between(p.x, p.y, this.points[(i * 11 + 10) % this.points.length].x, this.points[(i * 11 + 10) % this.points.length].y);
+      const side = i % 2 ? 1 : -1;
+      const x = p.x - Math.sin(angle) * side * Phaser.Math.Between(78, 112);
+      const y = p.y + Math.cos(angle) * side * Phaser.Math.Between(78, 112);
+      if (i % 4 === 0) this.drawTree(x, y);
+      else if (i % 4 === 1) this.drawLight(x, y);
+      else if (i % 4 === 2) this.drawBarrier(x, y, angle);
+      else this.drawCone(x, y);
     }
   }
 
+  drawTree(x, y) {
+    const tree = this.scene.add.graphics().setDepth(3);
+    tree.fillStyle(0x101912, .5).fillEllipse(x + 3, y + 5, 28, 12);
+    tree.fillStyle(0x5b3d2e).fillRect(x - 3, y + 2, 6, 17);
+    tree.fillStyle(0x1d6b43).fillCircle(x, y - 4, 15).fillStyle(0x2c8d55).fillCircle(x - 5, y - 9, 9);
+  }
+
+  drawLight(x, y) {
+    const light = this.scene.add.graphics().setDepth(4);
+    light.fillStyle(0x29333a).fillRect(x - 2, y - 18, 4, 24);
+    light.fillStyle(0xffd27c, .95).fillCircle(x, y - 20, 5);
+    light.fillStyle(0xffd27c, .08).fillCircle(x, y - 20, 18);
+  }
+
+  drawBarrier(x, y, angle) {
+    this.scene.add.rectangle(x, y, 36, 8, 0xe8e4d8).setRotation(angle).setDepth(4);
+    this.scene.add.rectangle(x - Math.cos(angle) * 12, y - Math.sin(angle) * 12, 6, 8, 0xd94b35).setRotation(angle).setDepth(5);
+    this.scene.add.rectangle(x + Math.cos(angle) * 6, y + Math.sin(angle) * 6, 6, 8, 0xd94b35).setRotation(angle).setDepth(5);
+  }
+
+  drawCone(x, y) {
+    const cone = this.scene.add.graphics().setDepth(5);
+    cone.fillStyle(0xf47b35).fillTriangle(x, y - 7, x - 5, y + 5, x + 5, y + 5);
+    cone.fillStyle(0xffffff).fillRect(x - 4, y - 1, 8, 3);
+  }
+
   getPoint(progress) { return this.points[Math.floor(progress * this.points.length) % this.points.length]; }
+
   getNearest(x, y) {
     let best = { index: 0, distance: Infinity };
-    this.points.forEach((point, index) => { const distance = Phaser.Math.Distance.Between(x, y, point.x, point.y); if (distance < best.distance) best = { index, distance }; });
+    this.points.forEach((point, index) => {
+      const distance = Phaser.Math.Distance.Between(x, y, point.x, point.y);
+      if (distance < best.distance) best = { index, distance };
+    });
     return best;
+  }
+
+  getSurface(x, y) {
+    return this.getNearest(x, y).distance <= 50 ? { name: 'road', grip: 1, speed: 1 } : { name: 'gravel', grip: .55, speed: .72 };
   }
 }

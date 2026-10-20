@@ -111,7 +111,7 @@ export default class Car {
     if (this.offRoad && this.speed > 80 && Math.random() < dt * 18) {
       this.scene.spawnDust(this.sprite.x, this.sprite.y);
     }
-    this.resolveTrackCollision(track);
+    this.resolveTrackCollision(track, dt);
     this.updateVisualState(input.down || forwardSpeed < -5, handbrake);
     if (Math.abs(lateralSpeed) > 115 && !handbrake) {
       this.scene.audio.squeal(Math.min(1, Math.abs(lateralSpeed) / 220));
@@ -134,8 +134,8 @@ export default class Car {
     this.speed = 240;
   }
 
-  resolveTrackCollision(track) {
-    this.collisionCooldown = Math.max(0, this.collisionCooldown - this.scene.game.loop.delta / 1000);
+  resolveTrackCollision(track, dt) {
+    this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
     const nearest = track.getNearest(this.sprite.x, this.sprite.y);
     if (nearest.distance <= 72) return;
 
