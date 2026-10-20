@@ -13,7 +13,7 @@ const PHYSICS = {
 };
 
 export default class Car {
-  constructor(scene, x, y, color, isPlayer = false) {
+  constructor(scene, x, y, color, isPlayer = false, accent = 0xffffff) {
     this.scene = scene;
     this.isPlayer = isPlayer;
     this.velocity = new Phaser.Math.Vector2();
@@ -25,15 +25,44 @@ export default class Car {
     this.driftPoints = 0;
     this.comboMultiplier = 1;
     this.driftGrace = 0;
+    this.collisionCooldown = 0;
     this.sprite = scene.add.container(x, y).setDepth(isPlayer ? 12 : 10);
+    this.createSportsCarGraphic(color, accent);
+  }
 
-    const body = scene.add.graphics();
-    body.fillStyle(color).fillRoundedRect(-26, -13, 52, 26, 7)
-      .fillStyle(0x111823).fillRoundedRect(-8, -10, 22, 20, 5)
-      .fillStyle(0xd7faff, .9).fillRect(17, -8, 5, 6).fillRect(17, 2, 5, 6)
-      .fillStyle(0x090c12, .8).fillRect(-22, -17, 13, 5).fillRect(10, -17, 13, 5)
-      .fillRect(-22, 12, 13, 5).fillRect(10, 12, 13, 5);
+  createSportsCarGraphic(color, accent) {
+    const shadow = this.scene.add.graphics();
+    shadow.fillStyle(0x020407, .5).fillEllipse(1, 3, 61, 31);
+    this.sprite.add(shadow);
+
+    const wheels = this.scene.add.graphics();
+    wheels.fillStyle(0x07090d).fillRoundedRect(-21, -17, 14, 8, 3).fillRoundedRect(9, -17, 14, 8, 3)
+      .fillRoundedRect(-21, 9, 14, 8, 3).fillRoundedRect(9, 9, 14, 8, 3);
+    wheels.fillStyle(0x626b78).fillCircle(-14, -13, 2).fillCircle(16, -13, 2).fillCircle(-14, 13, 2).fillCircle(16, 13, 2);
+    this.sprite.add(wheels);
+
+    const body = this.scene.add.graphics();
+    body.fillStyle(0x070a10, .65).fillRoundedRect(-28, -14, 56, 28, 9);
+    body.fillStyle(color).fillRoundedRect(-26, -13, 52, 26, 8);
+    body.fillStyle(accent, .22).fillRoundedRect(-20, -10, 39, 20, 6);
+    body.fillStyle(0x101a29).fillRoundedRect(-8, -10, 20, 20, 5);
+    body.fillStyle(0x7bd8e8, .8).fillRoundedRect(-5, -8, 8, 16, 3);
+    body.fillStyle(0x183b51, .95).fillRoundedRect(4, -8, 7, 16, 3);
+    body.fillStyle(0xffffff, .14).fillRoundedRect(-19, -9, 4, 18, 2);
     this.sprite.add(body);
+
+    this.headlights = this.scene.add.graphics();
+    this.headlights.fillStyle(0xd9fbff, .95).fillRoundedRect(20, -9, 6, 6, 2).fillRoundedRect(20, 3, 6, 6, 2);
+    this.sprite.add(this.headlights);
+    this.brakeLights = this.scene.add.graphics();
+    this.brakeLights.fillStyle(0xff273f, 1).fillRoundedRect(-26, -9, 6, 6, 2).fillRoundedRect(-26, 3, 6, 6, 2);
+    this.brakeLights.setAlpha(0);
+    this.sprite.add(this.brakeLights);
+
+    this.driftGlow = this.scene.add.graphics();
+    this.driftGlow.lineStyle(2, 0xffb347, .9).strokeRoundedRect(-30, -16, 60, 32, 10);
+    this.driftGlow.setAlpha(0);
+    this.sprite.add(this.driftGlow);
   }
 
   update(input, dt, track) {
@@ -58,7 +87,10 @@ export default class Car {
       this.velocity.add(forward.clone().scale(-PHYSICS.reverseAcceleration * dt));
     }
 
-    const targetGrip = handbrake ? PHYSICS.driftGrip : PHYSICS.normalGrip;
+    const surface = track.getSurface(this.sprite.x, this.sprite.y);
+    this.offRoad = surface.name !== 'road';
+    const surfaceGrip = surface.grip;
+    const targetGrip = (handbrake ? PHYSICS.driftGrip : PHYSICS.normalGrip) * surfaceGrip;
     this.velocity.add(right.clone().scale(-lateralSpeed * Math.min(1, targetGrip * dt)));
     if (!input.up && !input.down) {
       this.velocity.add(this.velocity.clone().scale(-Math.min(1, PHYSICS.rollingFriction * dt / Math.max(100, this.velocity.length()))));
@@ -72,11 +104,18 @@ export default class Car {
       this.velocity = forward.clone().scale(PHYSICS.reverseSpeed).add(right.clone().scale(lateralSpeed));
     }
 
-    this.sprite.x += this.velocity.x * dt;
-    this.sprite.y += this.velocity.y * dt;
+    this.sprite.x += this.velocity.x * dt * surface.speed;
+    this.sprite.y += this.velocity.y * dt * surface.speed;
     this.speed = this.velocity.length();
     this.sprite.rotation = this.angle;
+    if (this.offRoad && this.speed > 80 && Math.random() < dt * 18) {
+      this.scene.spawnDust(this.sprite.x, this.sprite.y);
+    }
     this.resolveTrackCollision(track);
+    this.updateVisualState(input.down || forwardSpeed < -5, handbrake);
+    if (Math.abs(lateralSpeed) > 115 && !handbrake) {
+      this.scene.audio.squeal(Math.min(1, Math.abs(lateralSpeed) / 220));
+    }
     this.updateDrift(handbrake, forwardSpeed, lateralSpeed, dt);
 
     if (input.nitro && input.up && forwardSpeed > 280) {
@@ -96,19 +135,33 @@ export default class Car {
   }
 
   resolveTrackCollision(track) {
+    this.collisionCooldown = Math.max(0, this.collisionCooldown - this.scene.game.loop.delta / 1000);
     const nearest = track.getNearest(this.sprite.x, this.sprite.y);
-    if (nearest.distance <= 49) return;
+    if (nearest.distance <= 72) return;
 
     const safePoint = track.points[nearest.index];
     const normal = new Phaser.Math.Vector2(safePoint.x - this.sprite.x, safePoint.y - this.sprite.y).normalize();
-    this.sprite.x = safePoint.x - normal.x * 46;
-    this.sprite.y = safePoint.y - normal.y * 46;
+    this.sprite.x = safePoint.x + normal.x * 46;
+    this.sprite.y = safePoint.y + normal.y * 46;
     const intoWall = this.velocity.dot(normal);
-    if (intoWall > 0) {
+    if (intoWall > 0 && this.collisionCooldown === 0) {
       this.velocity.subtract(normal.clone().scale(intoWall * 1.45));
       this.velocity.scale(.42);
       this.scene.onMajorCollision();
+      this.scene.showCollision(this.sprite.x, this.sprite.y);
+      this.collisionCooldown = .28;
     }
+  }
+
+  updateVisualState(braking, handbrake) {
+      this.brakeLights.setAlpha(braking ? 1 : 0);
+      this.driftGlow.setAlpha(handbrake && this.drifting ? .8 : 0);
+      this.headlights.setAlpha(this.offRoad ? .7 : 1);
+    }
+
+  showCollisionFlash() {
+      this.driftGlow.setAlpha(1);
+      this.scene.tweens.add({ targets: this.driftGlow, alpha: 0, duration: 240 });
   }
 
   updateDrift(handbrake, forwardSpeed, lateralSpeed, dt) {

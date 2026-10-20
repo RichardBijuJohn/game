@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getSharedAudio } from '../systems/AudioSystem.js';
 
 const palette = { ink: 0x090c12, panel: 0x121925, orange: 0xff6b35, cyan: 0x37e5dc, text: '#edf3ff', muted: '#8390a8' };
 
@@ -6,6 +7,9 @@ export default class MenuScene extends Phaser.Scene {
   constructor() { super('MenuScene'); }
 
   create() {
+    this.audio = getSharedAudio();
+    this.input.on('pointerdown', () => this.audio.unlock());
+    this.input.keyboard.on('keydown', () => this.audio.unlock());
     this.cameras.main.setBackgroundColor(palette.ink);
     this.add.rectangle(0, 0, 3000, 3000, 0x090c12).setOrigin(0);
     for (let i = 0; i < 14; i += 1) {
@@ -21,10 +25,10 @@ export default class MenuScene extends Phaser.Scene {
     this.add.text(80, 370, best ? `BEST SCORE  ${best.toLocaleString()}` : 'BEST SCORE  — — —', { fontFamily: 'DM Mono', fontSize: '15px', color: palette.text });
     const button = this.add.rectangle(144, 492, 280, 64, palette.orange).setInteractive({ useHandCursor: true });
     this.add.text(144, 492, 'START RACE  →', { fontFamily: 'Barlow Condensed', fontSize: '25px', fontStyle: '700', color: '#090c12' }).setOrigin(0.5);
-    button.on('pointerover', () => button.setFillStyle(0xff895d));
+    button.on('pointerover', () => { button.setFillStyle(0xff895d); this.audio.ui(); });
     button.on('pointerout', () => button.setFillStyle(palette.orange));
-    button.on('pointerdown', () => this.scene.start('RaceScene'));
-    this.input.keyboard.once('keydown-ENTER', () => this.scene.start('RaceScene'));
+    button.on('pointerdown', () => { this.audio.ui(); this.scene.start('RaceScene'); });
+    this.input.keyboard.once('keydown-ENTER', () => { this.audio.ui(); this.scene.start('RaceScene'); });
     this.add.text(80, 622, 'WASD / ARROWS  DRIVE       SPACE  DRIFT       SHIFT  NITRO       ESC  PAUSE', {
       fontFamily: 'DM Mono', fontSize: '11px', color: palette.muted,
     });
