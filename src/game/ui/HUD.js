@@ -1,71 +1,331 @@
+import Phaser from 'phaser';
+
 export default class HUD {
-  constructor(scene) {
+  constructor(scene, totalLaps = 3) {
     this.scene = scene;
-    const right = scene.scale.width - 164;
-    const elements = [];
-    const panel = scene.add.rectangle(20, 18, 360, 126, 0x080c13, .9).setOrigin(0).setStrokeStyle(1, 0x2b394e);
-    elements.push(panel);
-    elements.push(scene.add.text(38, 30, 'SPEED', { fontFamily: 'DM Mono', fontSize: '10px', color: '#8390a8' }));
-    this.speedText = scene.add.text(36, 43, '000', { fontFamily: 'Barlow Condensed', fontSize: '58px', fontStyle: '700', color: '#edf3ff' });
-    elements.push(this.speedText);
-    elements.push(scene.add.text(132, 78, 'KM/H', { fontFamily: 'DM Mono', fontSize: '10px', color: '#37e5dc' }));
-    this.gearText = scene.add.text(198, 34, 'GEAR  N', { fontFamily: 'DM Mono', fontSize: '12px', color: '#edf3ff' });
-    this.timerText = scene.add.text(198, 58, 'LAP  00:00.00', { fontFamily: 'DM Mono', fontSize: '12px', color: '#ffb347' });
-    this.bestText = scene.add.text(198, 82, 'BEST  --:--.--', { fontFamily: 'DM Mono', fontSize: '11px', color: '#8390a8' });
-    elements.push(this.gearText, this.timerText, this.bestText);
-    elements.push(scene.add.text(404, 28, 'DRIFT SCORE', { fontFamily: 'DM Mono', fontSize: '10px', color: '#8390a8' }));
-    this.scoreText = scene.add.text(402, 44, '000000', { fontFamily: 'DM Mono', fontSize: '24px', color: '#ff6b35' });
-    this.comboText = scene.add.text(404, 78, '', { fontFamily: 'DM Mono', fontSize: '12px', color: '#ffd166' });
-    elements.push(this.scoreText, this.comboText);
-    this.positionText = scene.add.text(Math.max(560, right), 28, 'POS  1 / 4', { fontFamily: 'DM Mono', fontSize: '12px', color: '#37e5dc' });
-    this.lapText = scene.add.text(Math.max(560, right), 50, 'LAP  1 / 3', { fontFamily: 'DM Mono', fontSize: '12px', color: '#edf3ff' });
-    elements.push(this.positionText, this.lapText);
-    this.notification = scene.add.text(640, 250, '', { fontFamily: 'Barlow Condensed', fontSize: '32px', fontStyle: '700', color: '#ff6b35', stroke: '#090c12', strokeThickness: 7 }).setOrigin(.5);
-    this.countdown = scene.add.text(640, 330, '', { fontFamily: 'Barlow Condensed', fontSize: '92px', fontStyle: '800', color: '#edf3ff', stroke: '#090c12', strokeThickness: 10 }).setOrigin(.5);
-    this.pauseText = scene.add.text(640, 315, 'PAUSED', { fontFamily: 'Barlow Condensed', fontSize: '58px', fontStyle: '700', color: '#edf3ff', stroke: '#090c12', strokeThickness: 8 }).setOrigin(.5).setVisible(false);
-    elements.push(this.notification, this.countdown, this.pauseText);
-    this.createButton(Math.max(560, right), 92, 'RESTART', () => scene.restartRace());
-    this.createButton(Math.max(560, right), 126, 'MENU', () => scene.returnToMenu());
-    this.createButton(Math.max(560, right), 160, 'PAUSE', () => scene.togglePause());
-    this.createButton(Math.max(560, right), 194, 'MUTE', () => scene.toggleMute());
-    this.createButton(Math.max(560, right), 228, 'VOL +', () => scene.changeVolume(.08));
-    this.createButton(Math.max(640, right + 80), 228, 'VOL -', () => scene.changeVolume(-.08));
-    elements.push(scene.add.text(24, 680, 'WASD DRIVE   •   SPACE DRIFT   •   SHIFT NITRO   •   ESC PAUSE', { fontFamily: 'DM Mono', fontSize: '11px', color: '#7b879b' }));
-    elements.forEach((element) => element.setScrollFactor(0).setDepth(20));
+    this.totalLaps = totalLaps;
+    this.elements = [];
+
+    const width = scene.scale.width;
+    const right = width - 160;
+
+    // ─── TOP-LEFT STATS PANEL ───
+    const panel = scene.add.rectangle(20, 18, 340, 105, 0x090c12, 0.88).setOrigin(0).setStrokeStyle(1, 0x2b394e);
+    this.elements.push(panel);
+
+    this.elements.push(scene.add.text(36, 26, 'DRIFT SCORE', { fontFamily: 'DM Mono', fontSize: '10px', color: '#8390a8' }));
+    this.scoreText = scene.add.text(36, 40, '000000', { fontFamily: 'DM Mono', fontSize: '26px', fontStyle: '700', color: '#ff6b35' });
+    this.elements.push(this.scoreText);
+
+    this.lapText = scene.add.text(36, 80, `LAP  1 / ${this.totalLaps}`, { fontFamily: 'DM Mono', fontSize: '12px', fontStyle: '700', color: '#edf3ff' });
+    this.positionText = scene.add.text(145, 80, 'POS  1 / 4', { fontFamily: 'DM Mono', fontSize: '12px', fontStyle: '700', color: '#ffd166' });
+    this.elements.push(this.lapText, this.positionText);
+
+    this.elements.push(scene.add.text(230, 26, 'LAP TIME', { fontFamily: 'DM Mono', fontSize: '10px', color: '#8390a8' }));
+    this.timerText = scene.add.text(230, 42, '00:00.000', { fontFamily: 'DM Mono', fontSize: '14px', fontStyle: '500', color: '#37e5dc' });
+    this.bestText = scene.add.text(230, 78, 'BEST  --:--.---', { fontFamily: 'DM Mono', fontSize: '11px', color: '#8390a8' });
+    this.elements.push(this.timerText, this.bestText);
+
+    // ─── TOP-RIGHT MINIMAP PANEL ───
+    this.minimapX = right;
+    this.minimapY = 18;
+    this.minimapW = 140;
+    this.minimapH = 100;
+
+    const mapBg = scene.add.rectangle(this.minimapX, this.minimapY, this.minimapW, this.minimapH, 0x090c12, 0.8).setOrigin(0).setStrokeStyle(1, 0x2b394e);
+    const mapLabel = scene.add.text(this.minimapX + 8, this.minimapY + 6, 'TRACK MAP', { fontFamily: 'DM Mono', fontSize: '8px', color: '#8390a8' });
+    this.elements.push(mapBg, mapLabel);
+
+    this.minimapTrackGfx = scene.add.graphics();
+    this.minimapDotsGfx = scene.add.graphics();
+    this.elements.push(this.minimapTrackGfx, this.minimapDotsGfx);
+    this.cachedTrackKey = null;
+
+    // ─── ACTION BUTTONS (BELOW MINIMAP) ───
+    this.createButton(right, 126, 'RESTART', () => scene.restartRace());
+    this.createButton(right, 156, 'MENU', () => scene.returnToMenu());
+    this.createButton(right, 186, 'PAUSE', () => scene.togglePause());
+    this.createButton(right, 216, 'MUTE', () => scene.toggleMute());
+    this.createButton(right, 246, 'VOL +', () => scene.changeVolume(0.08));
+    this.createButton(right + 72, 246, 'VOL -', () => scene.changeVolume(-0.08));
+
+    // ─── ANALOG SPEEDOMETER GAUGE (BOTTOM-LEFT) ───
+    this.gaugeCenterX = 105;
+    this.gaugeCenterY = 600;
+    this.gaugeRadius = 70;
+
+    this.gaugeStaticGfx = scene.add.graphics();
+    this.gaugeDynamicGfx = scene.add.graphics();
+    this.elements.push(this.gaugeStaticGfx, this.gaugeDynamicGfx);
+    this.drawStaticGauge();
+
+    this.speedText = scene.add.text(this.gaugeCenterX, this.gaugeCenterY - 14, '000', {
+      fontFamily: 'Barlow Condensed', fontSize: '46px', fontStyle: '800', color: '#edf3ff',
+    }).setOrigin(0.5);
+
+    this.elements.push(scene.add.text(this.gaugeCenterX, this.gaugeCenterY + 18, 'KM/H', {
+      fontFamily: 'DM Mono', fontSize: '10px', color: '#37e5dc',
+    }).setOrigin(0.5));
+
+    this.gearText = scene.add.text(this.gaugeCenterX, this.gaugeCenterY + 33, 'GEAR  N', {
+      fontFamily: 'DM Mono', fontSize: '11px', color: '#8390a8',
+    }).setOrigin(0.5);
+
+    this.elements.push(this.speedText, this.gearText);
+
+    // ─── CENTER COMBO & NOTIFICATIONS ───
+    this.driftScorePopup = scene.add.text(640, 205, '', {
+      fontFamily: 'Barlow Condensed', fontSize: '38px', fontStyle: '800', color: '#ffd166', stroke: '#090c12', strokeThickness: 7,
+    }).setOrigin(0.5).setAlpha(0);
+
+    this.notification = scene.add.text(640, 255, '', {
+      fontFamily: 'Barlow Condensed', fontSize: '32px', fontStyle: '700', color: '#ff6b35', stroke: '#090c12', strokeThickness: 7,
+    }).setOrigin(0.5);
+
+    this.countdown = scene.add.text(640, 330, '', {
+      fontFamily: 'Barlow Condensed', fontSize: '92px', fontStyle: '800', color: '#edf3ff', stroke: '#090c12', strokeThickness: 10,
+    }).setOrigin(0.5);
+
+    this.pauseText = scene.add.text(640, 315, 'PAUSED', {
+      fontFamily: 'Barlow Condensed', fontSize: '58px', fontStyle: '700', color: '#edf3ff', stroke: '#090c12', strokeThickness: 8,
+    }).setOrigin(0.5).setVisible(false);
+
+    this.elements.push(this.driftScorePopup, this.notification, this.countdown, this.pauseText);
+
+    // ─── CONTROLS LEGEND ───
+    this.controlsHelp = scene.add.text(205, 688, 'WASD DRIVE   •   SPACE DRIFT   •   SHIFT NITRO   •   ESC PAUSE', {
+      fontFamily: 'DM Mono', fontSize: '11px', color: '#7b879b',
+    });
+    this.elements.push(this.controlsHelp);
+
+    this.elements.forEach(element => element.setScrollFactor(0).setDepth(20));
+
+    this.lastComboMultiplier = 1;
+    this.isComboTweenRunning = false;
+  }
+
+  drawStaticGauge() {
+    const gfx = this.gaugeStaticGfx;
+    gfx.clear();
+
+    const cx = this.gaugeCenterX;
+    const cy = this.gaugeCenterY;
+    const r = this.gaugeRadius;
+
+    // Background arc from 210° to 330°
+    gfx.lineStyle(6, 0x1a2030, 0.95);
+    gfx.beginPath();
+    gfx.arc(cx, cy, r, Phaser.Math.DegToRad(210), Phaser.Math.DegToRad(330), false);
+    gfx.strokePath();
+
+    // Ticks at 0, 50, 100, 150, 200, 250, 300 km/h
+    for (let kmh = 0; kmh <= 300; kmh += 50) {
+      const ratio = kmh / 300;
+      const deg = 210 + ratio * 120;
+      const rad = Phaser.Math.DegToRad(deg);
+      const isMajor = kmh % 100 === 0;
+
+      const innerR = r - (isMajor ? 12 : 7);
+      const outerR = r + 2;
+
+      gfx.lineStyle(isMajor ? 2.5 : 1.5, isMajor ? 0x8390a8 : 0x3d4b60, 0.9);
+      gfx.lineBetween(
+        cx + Math.cos(rad) * innerR,
+        cy + Math.sin(rad) * innerR,
+        cx + Math.cos(rad) * outerR,
+        cy + Math.sin(rad) * outerR,
+      );
+    }
+  }
+
+  drawGauge(speed) {
+    const gfx = this.gaugeDynamicGfx;
+    gfx.clear();
+
+    const kmh = Math.round(speed * 0.42);
+    const clampedKmh = Phaser.Math.Clamp(kmh, 0, 320);
+    const ratio = Phaser.Math.Clamp(clampedKmh / 300, 0, 1.1);
+
+    const startDeg = 210;
+    const needleDeg = startDeg + ratio * 120;
+    const needleRad = Phaser.Math.DegToRad(needleDeg);
+
+    const cx = this.gaugeCenterX;
+    const cy = this.gaugeCenterY;
+
+    // Active speed arc
+    if (ratio > 0.02) {
+      gfx.lineStyle(5, kmh > 240 ? 0xff273f : kmh > 150 ? 0xff6b35 : 0x37e5dc, 0.85);
+      gfx.beginPath();
+      gfx.arc(cx, cy, this.gaugeRadius, Phaser.Math.DegToRad(startDeg), needleRad, false);
+      gfx.strokePath();
+    }
+
+    // Needle line
+    const needleLen = 58;
+    gfx.lineStyle(3, 0xff6b35, 1);
+    gfx.lineBetween(
+      cx,
+      cy,
+      cx + Math.cos(needleRad) * needleLen,
+      cy + Math.sin(needleRad) * needleLen,
+    );
+
+    // Center pin
+    gfx.fillStyle(0xff6b35, 1);
+    gfx.fillCircle(cx, cy, 5);
+    gfx.fillStyle(0x090c12, 1);
+    gfx.fillCircle(cx, cy, 2);
+  }
+
+  drawMinimap(trackPoints, playerX, playerY, remoteCars) {
+    if (!trackPoints || trackPoints.length < 2) return;
+
+    const pad = 10;
+    const innerW = this.minimapW - pad * 2;
+    const innerH = this.minimapH - pad * 2;
+
+    if (this.cachedTrackPoints !== trackPoints) {
+      this.cachedTrackPoints = trackPoints;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < trackPoints.length; i++) {
+        const p = trackPoints[i];
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      this.mapBounds = { minX, maxX, minY, maxY };
+      this.mapScaleX = innerW / (maxX - minX || 1);
+      this.mapScaleY = innerH / (maxY - minY || 1);
+
+      this.minimapTrackGfx.clear();
+      this.minimapTrackGfx.lineStyle(2, 0x3d4b60, 0.7);
+
+      const scaledPoints = trackPoints.map(p => ({
+        x: this.minimapX + pad + (p.x - minX) * this.mapScaleX,
+        y: this.minimapY + pad + (p.y - minY) * this.mapScaleY,
+      }));
+
+      this.minimapTrackGfx.strokePoints(scaledPoints, true);
+    }
+
+    const { minX, minY } = this.mapBounds;
+    const dotsGfx = this.minimapDotsGfx;
+    dotsGfx.clear();
+
+    // Draw opponents
+    if (remoteCars) {
+      const renderCar = (carObj, color) => {
+        if (!carObj || !carObj.sprite) return;
+        const mx = this.minimapX + pad + (carObj.sprite.x - minX) * this.mapScaleX;
+        const my = this.minimapY + pad + (carObj.sprite.y - minY) * this.mapScaleY;
+        dotsGfx.fillStyle(color || 0x37e5dc, 0.95);
+        dotsGfx.fillCircle(mx, my, 2.5);
+      };
+
+      if (remoteCars instanceof Map) {
+        remoteCars.forEach(r => renderCar(r.car, r.car.carColor));
+      } else if (Array.isArray(remoteCars)) {
+        remoteCars.forEach(riv => renderCar(riv, riv.carColor));
+      }
+    }
+
+    // Draw player dot
+    const px = this.minimapX + pad + (playerX - minX) * this.mapScaleX;
+    const py = this.minimapY + pad + (playerY - minY) * this.mapScaleY;
+    dotsGfx.fillStyle(0xff6b35, 1);
+    dotsGfx.fillCircle(px, py, 3.5);
+    dotsGfx.fillStyle(0xffffff, 0.9);
+    dotsGfx.fillCircle(px, py, 1.5);
   }
 
   createButton(x, y, label, action) {
-    const button = this.scene.add.text(x, y, `[ ${label} ]`, { fontFamily: 'DM Mono', fontSize: '10px', color: '#8390a8', backgroundColor: '#0b111a', padding: { left: 7, right: 7, top: 5, bottom: 5 } }).setOrigin(0).setScrollFactor(0).setDepth(22).setInteractive({ useHandCursor: true });
-    button.on('pointerover', () => { button.setColor('#ff6b35'); this.scene.audio.ui(); });
+    const button = this.scene.add.text(x, y, `[ ${label} ]`, {
+      fontFamily: 'DM Mono', fontSize: '10px', color: '#8390a8', backgroundColor: '#0b111a', padding: { left: 7, right: 7, top: 5, bottom: 5 },
+    }).setOrigin(0).setScrollFactor(0).setDepth(22).setInteractive({ useHandCursor: true });
+
+    button.on('pointerover', () => {
+      button.setColor('#ff6b35');
+      this.scene.audio.ui();
+    });
     button.on('pointerout', () => button.setColor('#8390a8'));
     button.on('pointerdown', action);
+    this.elements.push(button);
   }
 
-  update(car, score, lap, lapTime, bestLap, position) {
-    const kmh = Math.round(car.speed * .42);
+  update(car, score, lap, lapTime, bestLap, position, totalPlayers = 4, trackPoints = null, remoteCars = null) {
+    const kmh = Math.round(car.speed * 0.42);
+
     this.speedText.setText(String(kmh).padStart(3, '0'));
     this.scoreText.setText(String(Math.floor(score)).padStart(6, '0'));
-    this.comboText.setText(car.drifting ? `x${car.comboMultiplier.toFixed(1)} COMBO` : '');
     this.gearText.setText(`GEAR  ${kmh < 1 ? 'N' : Math.min(6, Math.ceil(kmh / 35))}`);
-    this.timerText.setText(`LAP  ${this.formatTime(lapTime)}`);
-    this.bestText.setText(`BEST ${bestLap ? this.formatTime(bestLap) : '--:--.--'}`);
-    this.positionText.setText(`POS  ${position} / 4`);
-    this.lapText.setText(`LAP  ${Math.min(lap, 3)} / 3`);
+    this.timerText.setText(this.formatTimeMs(lapTime));
+    this.bestText.setText(`BEST  ${bestLap ? this.formatTimeMs(bestLap) : '--:--.---'}`);
+    this.positionText.setText(`POS  ${position} / ${totalPlayers}`);
+    this.lapText.setText(`LAP  ${Math.min(lap, this.totalLaps)} / ${this.totalLaps}`);
+
+    // Speedometer needle and arc
+    this.drawGauge(car.speed);
+
+    // Minimap
+    if (trackPoints) {
+      this.drawMinimap(trackPoints, car.sprite.x, car.sprite.y, remoteCars);
+    }
+
+    // Drift / Combo popup
+    if (car.drifting) {
+      const currentPoints = Math.floor(car.driftPoints * car.comboMultiplier);
+      const text = `+${currentPoints} COMBO x${car.comboMultiplier.toFixed(1)}`;
+      this.driftScorePopup.setText(text).setAlpha(1);
+
+      if (car.comboMultiplier > this.lastComboMultiplier + 0.1 && !this.isComboTweenRunning) {
+        this.isComboTweenRunning = true;
+        this.scene.tweens.add({
+          targets: this.driftScorePopup,
+          scale: 1.25,
+          duration: 90,
+          yoyo: true,
+          onComplete: () => {
+            this.driftScorePopup.setScale(1);
+            this.isComboTweenRunning = false;
+          },
+        });
+      }
+      this.lastComboMultiplier = car.comboMultiplier;
+    } else {
+      if (this.driftScorePopup.alpha > 0) {
+        this.driftScorePopup.setAlpha(0);
+      }
+      this.lastComboMultiplier = 1;
+    }
   }
 
-  formatTime(seconds) {
-    return `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toFixed(2).padStart(5, '0')}`;
+  formatTimeMs(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    const ms = Math.floor((seconds % 1) * 1000);
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}.${ms.toString().padStart(3, '0')}`;
   }
 
   showCountdown(text) {
-    this.countdown.setText(text).setAlpha(1).setScale(.65);
+    this.countdown.setText(text).setAlpha(1).setScale(0.65);
     this.scene.tweens.add({ targets: this.countdown, scale: 1, duration: 180, yoyo: true, hold: 480 });
   }
 
   showNotification(text) {
-    this.notification.setText(text).setAlpha(1).setScale(.8);
-    this.scene.tweens.add({ targets: this.notification, scale: 1, duration: 140, yoyo: true, hold: 550, onComplete: () => this.notification.setAlpha(0) });
+    this.notification.setText(text).setAlpha(1).setScale(0.8);
+    this.scene.tweens.add({
+      targets: this.notification,
+      scale: 1,
+      duration: 140,
+      yoyo: true,
+      hold: 550,
+      onComplete: () => this.notification.setAlpha(0),
+    });
   }
 
-  setPaused(value) { this.pauseText.setVisible(value); }
+  setPaused(value) {
+    this.pauseText.setVisible(value);
+  }
 }
