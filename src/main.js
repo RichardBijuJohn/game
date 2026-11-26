@@ -3,9 +3,12 @@ import './styles/main.css';
 import { config } from './game/config.js';
 import BootScene from './game/scenes/BootScene.js';
 import MenuScene from './game/scenes/MenuScene.js';
+import GarageScene from './game/scenes/GarageScene.js';
+import LobbyScene from './game/scenes/LobbyScene.js';
 import RaceScene from './game/scenes/RaceScene.js';
+import ResultsScene from './game/scenes/ResultsScene.js';
 
 new Phaser.Game({
   ...config,
-  scene: [BootScene, MenuScene, RaceScene],
+  scene: [BootScene, MenuScene, GarageScene, LobbyScene, RaceScene, ResultsScene],
 });
