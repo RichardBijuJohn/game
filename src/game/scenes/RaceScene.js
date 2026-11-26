@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { TrackSystem } from '../systems/TrackSystem.js';
 import Car from '../objects/Car.js';
+import { CAR_DEFS } from '../data/cars.js';
 import HUD from '../ui/HUD.js';
 import { getSharedAudio } from '../systems/AudioSystem.js';
 
@@ -21,35 +22,127 @@ export default class RaceScene extends Phaser.Scene {
     this.touchState = { up: false, down: false, left: false, right: false, drift: false, nitro: false };
     this.sparkCount = 0;
     this.boostCount = 0;
+    this.dustCount = 0;
+    this.smokeCount = 0;
+    this.syncFrame = 0;
+    this.remoteCars = new Map();
+    this.rivals = [];
+    this.raceEnded = false;
+    this.ending = false;
+  }
+
+  init(data) {
+    this.gameData = data || {};
+    this.score = 0;
+    this.elapsed = 0;
+    this.paused = false;
+    this.raceStarted = false;
+    this.lap = 1;
+    this.lapTime = 0;
+    this.lastTrackIndex = 0;
+    this.position = 1;
+    this.raceEnded = false;
+    this.ending = false;
+    this.remoteCars = new Map();
+    this.rivals = [];
+    this.skidMarks = [];
+    this.sparkCount = 0;
+    this.boostCount = 0;
+    this.dustCount = 0;
+    this.smokeCount = 0;
+    this.syncFrame = 0;
+
+    this.network = this.gameData.network || null;
+    this.totalLaps = this.gameData.totalLaps || 3;
+    this.carDef = this.gameData.carDef || CAR_DEFS[0];
+    this.carColor = this.gameData.carColor ?? this.carDef.color;
   }
 
   create() {
     this.cameras.main.setBackgroundColor(0x0c1119);
     this.cameras.main.fadeIn(350, 9, 12, 18);
     this.add.rectangle(0, 0, 1600, 900, 0x111924).setOrigin(0);
-    this.track = new TrackSystem(this);
+
+    const trackParam = this.gameData.customTrack || this.gameData.trackId || 'tokyo';
+    this.track = new TrackSystem(this, trackParam);
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,SHIFT,ESC,R');
 
-    const start = this.track.getPoint(.02);
-    const next = this.track.getPoint(.03);
+    const start = this.track.getPoint(0.02);
+    const next = this.track.getPoint(0.03);
     const startAngle = Phaser.Math.Angle.Between(start.x, start.y, next.x, next.y);
-    this.player = new Car(this, start.x, start.y, 0xff6b35, true);
+
+    this.player = new Car(this, start.x, start.y, this.carDef, this.carColor, true, false);
     this.player.angle = startAngle;
-    this.rivals = [
-      new Car(this, this.track.getPoint(.08).x, this.track.getPoint(.08).y, 0x37e5dc, false, 0x123f58),
-      new Car(this, this.track.getPoint(.14).x, this.track.getPoint(.14).y, 0xb4c2d9, false, 0x53627a),
-      new Car(this, this.track.getPoint(.2).x, this.track.getPoint(.2).y, 0x9b6cff, false, 0x321e61),
-    ];
-    this.hud = new HUD(this);
+    this.player.sprite.rotation = startAngle;
+
+    if (this.network && this.gameData.players && this.gameData.players.length > 1) {
+      this.rivals = [];
+      const others = this.gameData.players.filter(p => p.id !== this.network.myId);
+      others.forEach((p, idx) => {
+        const offset = 0.02 - (idx + 1) * 0.02;
+        const pPoint = this.track.getPoint(Phaser.Math.Wrap(offset, 0, 1));
+        const carDef = CAR_DEFS.find(c => c.id === p.carId) || CAR_DEFS[(idx + 1) % CAR_DEFS.length];
+        const car = new Car(this, pPoint.x, pPoint.y, carDef, p.carColor, false, true);
+        car.angle = startAngle;
+        car.sprite.rotation = startAngle;
+        this.remoteCars.set(p.id, {
+          car,
+          name: p.name || `Player ${idx + 2}`,
+          id: p.id,
+          finished: false,
+          finishTime: null,
+          lapTimes: [],
+        });
+      });
+    } else {
+      this.rivals = [
+        { progress: 0.045, carDef: CAR_DEFS[1], color: 0x37e5dc },
+        { progress: 0.070, carDef: CAR_DEFS[3], color: 0xb4c2d9 },
+        { progress: 0.095, carDef: CAR_DEFS[2], color: 0x9b6cff },
+      ].map(({ progress, carDef, color }) => {
+        const point = this.track.getPoint(progress);
+        const rival = new Car(this, point.x, point.y, carDef, color, false, false);
+        rival.progress = progress;
+        return rival;
+      });
+    }
+
+    if (this.network) {
+      this.networkGameStateListener = (d) => {
+        const remote = this.remoteCars.get(d.id);
+        if (remote) {
+          remote.car.updateRemote(d.x, d.y, d.a, d.s, d.d);
+          if (d.l !== undefined) remote.car.lap = d.l;
+        }
+      };
+      this.networkFinishListener = (d) => this.onRemoteFinish(d);
+
+      this.network.on('game-state', this.networkGameStateListener);
+      this.network.on('race-finish', this.networkFinishListener);
+    }
+
+    this.hud = new HUD(this, this.totalLaps);
     this.createTouchControls();
+
     this.input.on('pointerdown', () => this.audio.unlock());
     this.input.keyboard.on('keydown', () => this.audio.unlock());
     this.speedOverlay = this.add.rectangle(640, 360, 1280, 720, 0x37e5dc, 0).setScrollFactor(0).setDepth(18);
+
     this.startCountdown();
-    this.input.keyboard.on('keydown-ESC', () => {
-      this.togglePause();
+
+    this.input.keyboard.on('keydown-ESC', () => this.togglePause());
+    this.input.keyboard.on('keydown-R', () => {
+      if (!this.player.finished) {
+        this.player.reset(start.x, start.y, startAngle);
+      }
     });
-    this.input.keyboard.on('keydown-R', () => this.player.reset(start.x, start.y, startAngle));
+
+    this.events.once('shutdown', () => {
+      if (this.network) {
+        if (this.networkGameStateListener) this.network.off('game-state', this.networkGameStateListener);
+        if (this.networkFinishListener) this.network.off('race-finish', this.networkFinishListener);
+      }
+    });
   }
 
   startCountdown() {
@@ -64,8 +157,7 @@ export default class RaceScene extends Phaser.Scene {
         if (count > 0) {
           this.hud.showCountdown(String(count));
           this.audio.countdown(false);
-        }
-        else {
+        } else {
           this.raceStarted = true;
           this.hud.showCountdown('GO!');
           this.audio.countdown(true);
@@ -77,7 +169,7 @@ export default class RaceScene extends Phaser.Scene {
 
   restartRace() {
     this.audio.ui();
-    this.scene.restart();
+    this.scene.restart(this.gameData);
   }
 
   togglePause() {
@@ -88,6 +180,9 @@ export default class RaceScene extends Phaser.Scene {
 
   returnToMenu() {
     this.audio.ui();
+    if (this.network) {
+      this.network.destroy();
+    }
     this.cameras.main.fadeOut(250, 9, 12, 18);
     this.time.delayedCall(250, () => this.scene.start('MenuScene'));
   }
@@ -104,40 +199,72 @@ export default class RaceScene extends Phaser.Scene {
 
   spawnDust(x, y) {
     if (this.dustCount > 24) return;
-    this.dustCount = (this.dustCount || 0) + 1;
-    const dust = this.add.circle(x, y, Phaser.Math.Between(3, 7), 0xc39a6b, .35).setDepth(8);
-    this.tweens.add({ targets: dust, alpha: 0, scale: 2.4, duration: 460, onComplete: () => { dust.destroy(); this.dustCount -= 1; } });
+    this.dustCount += 1;
+    const dust = this.add.circle(x, y, Phaser.Math.Between(3, 7), 0xc39a6b, 0.35).setDepth(8);
+    this.tweens.add({
+      targets: dust,
+      alpha: 0,
+      scale: 2.4,
+      duration: 460,
+      onComplete: () => {
+        dust.destroy();
+        this.dustCount -= 1;
+      },
+    });
   }
 
   createTouchControls() {
     const width = this.scale.width;
     const controls = [
-      ['◀', 74, 606, 'left'], ['▶', 164, 606, 'right'],
-      ['▲', width - 80, 575, 'up'], ['▼', width - 80, 660, 'down'],
-      ['DRIFT', width - 230, 640, 'drift'], ['NITRO', width - 350, 640, 'nitro'],
+      ['◀', 74, 606, 'left'],
+      ['▶', 164, 606, 'right'],
+      ['▲', width - 80, 575, 'up'],
+      ['▼', width - 80, 660, 'down'],
+      ['DRIFT', width - 230, 640, 'drift'],
+      ['NITRO', width - 350, 640, 'nitro'],
     ];
     controls.forEach(([label, x, y, key]) => {
       const button = this.add.text(x, y, label, {
-        fontFamily: 'DM Mono', fontSize: label.length > 1 ? '10px' : '25px',
-        color: '#edf3ff', backgroundColor: '#0b111a', padding: { left: 13, right: 13, top: 10, bottom: 10 },
-      }).setOrigin(.5).setAlpha(.35).setScrollFactor(0).setDepth(22).setInteractive();
-      button.on('pointerdown', () => { this.audio.unlock(); this.touchState[key] = true; });
-      button.on('pointerup', () => { this.touchState[key] = false; });
-      button.on('pointerout', () => { this.touchState[key] = false; });
+        fontFamily: 'DM Mono',
+        fontSize: label.length > 1 ? '10px' : '25px',
+        color: '#edf3ff',
+        backgroundColor: '#0b111a',
+        padding: { left: 13, right: 13, top: 10, bottom: 10 },
+      }).setOrigin(0.5).setAlpha(0.35).setScrollFactor(0).setDepth(22).setInteractive();
+
+      button.on('pointerdown', () => {
+        this.audio.unlock();
+        this.touchState[key] = true;
+      });
+      button.on('pointerup', () => {
+        this.touchState[key] = false;
+      });
+      button.on('pointerout', () => {
+        this.touchState[key] = false;
+      });
     });
   }
 
   spawnSmoke(x, y) {
     if (this.smokeCount > 40) return;
-    this.smokeCount = (this.smokeCount || 0) + 1;
-    const puff = this.add.circle(x, y, Phaser.Math.Between(4, 8), 0xc5d0d8, .32).setDepth(8);
-    this.tweens.add({ targets: puff, alpha: 0, scale: 2.2, duration: 430, onComplete: () => { puff.destroy(); this.smokeCount -= 1; } });
+    this.smokeCount += 1;
+    const puff = this.add.circle(x, y, Phaser.Math.Between(4, 8), 0xc5d0d8, 0.32).setDepth(8);
+    this.tweens.add({
+      targets: puff,
+      alpha: 0,
+      scale: 2.2,
+      duration: 430,
+      onComplete: () => {
+        puff.destroy();
+        this.smokeCount -= 1;
+      },
+    });
   }
 
   spawnSkidMarks(car) {
-    this.skidMarks = this.skidMarks.filter((mark) => mark.active);
+    this.skidMarks = this.skidMarks.filter(mark => mark.active);
     car.getRearTirePositions().forEach((tire) => {
-      const mark = this.add.rectangle(tire.x, tire.y, 4, 13, 0x11151d, .55).setRotation(car.angle).setDepth(7);
+      const mark = this.add.rectangle(tire.x, tire.y, 4, 13, 0x11151d, 0.55).setRotation(car.angle).setDepth(7);
       this.skidMarks.push(mark);
       this.tweens.add({
         targets: mark,
@@ -155,11 +282,11 @@ export default class RaceScene extends Phaser.Scene {
   spawnBoost(x, y, angle) {
     if (this.boostCount >= 5) return;
     this.boostCount += 1;
-    const flame = this.add.triangle(x - Math.cos(angle) * 28, y - Math.sin(angle) * 28, 0, 9, 32, 0, 32, 18, 0xffd166, .8).setRotation(angle).setDepth(9);
+    const flame = this.add.triangle(x - Math.cos(angle) * 28, y - Math.sin(angle) * 28, 0, 9, 32, 0, 32, 18, 0xffd166, 0.8).setRotation(angle).setDepth(9);
     this.tweens.add({
       targets: flame,
       alpha: 0,
-      scale: .3,
+      scale: 0.3,
       duration: 180,
       onComplete: () => {
         flame.destroy();
@@ -172,7 +299,7 @@ export default class RaceScene extends Phaser.Scene {
     if (this.sparkCount >= 12) return;
     this.player.showCollisionFlash();
     this.audio.collision();
-    this.cameras.main.shake(180, .008);
+    this.cameras.main.shake(180, 0.008);
     for (let i = 0; i < 6; i += 1) {
       if (this.sparkCount >= 12) break;
       this.sparkCount += 1;
@@ -191,19 +318,20 @@ export default class RaceScene extends Phaser.Scene {
     }
   }
 
-  handleDrift(car, driftAngle, lateralSpeed) {
-    car.getRearTirePositions().forEach((tire) => this.spawnSmoke(tire.x, tire.y));
+  handleDrift(car, driftAngle, lateralSpeed, dt) {
+    car.getRearTirePositions().forEach(tire => this.spawnSmoke(tire.x, tire.y));
     this.spawnSkidMarks(car);
     this.audio.squeal(Math.min(1, Math.abs(lateralSpeed) / 220));
-    this.score += Math.max(1, Math.abs(lateralSpeed) * Phaser.Math.RadToDeg(driftAngle) * .012) * car.comboMultiplier;
-    if (car.driftTime > .18 && Math.floor(car.driftTime * 10) % 8 === 0) {
+    this.score += Math.max(1, Math.abs(lateralSpeed) * Phaser.Math.RadToDeg(driftAngle) * 0.012)
+      * car.comboMultiplier * dt;
+    if (car.driftTime > 0.18 && Math.floor(car.driftTime * 10) % 8 === 0) {
       const label = car.driftTime > 2.2 ? 'PERFECT DRIFT' : car.driftTime > 1.1 ? 'GREAT DRIFT' : 'NICE DRIFT';
       this.hud.showNotification(label);
     }
   }
 
   finishDrift(car) {
-    if (car.driftTime < .22) {
+    if (car.driftTime < 0.22) {
       car.comboMultiplier = 1;
       car.driftTime = 0;
       car.driftPoints = 0;
@@ -221,14 +349,134 @@ export default class RaceScene extends Phaser.Scene {
     this.hud.showNotification('COMBO LOST');
   }
 
+  onRemoteFinish(data) {
+    const remote = this.remoteCars.get(data.id);
+    if (remote) {
+      remote.finished = true;
+      remote.finishTime = data.finishTime;
+      remote.lapTimes = data.lapTimes || [];
+      remote.car.finished = true;
+    }
+    this.checkAllFinished();
+  }
+
+  checkAllFinished() {
+    if (!this.player.finished) return;
+    let allDone = true;
+    this.remoteCars.forEach(r => {
+      if (!r.finished) allDone = false;
+    });
+
+    if (allDone && !this.raceEnded) {
+      this.raceEnded = true;
+      this.time.delayedCall(1600, () => this.endRace());
+    } else if (!this.finishTimeout) {
+      this.finishTimeout = this.time.delayedCall(25000, () => {
+        if (!this.raceEnded) {
+          this.raceEnded = true;
+          this.endRace();
+        }
+      });
+    }
+  }
+
+  waitForSoloResults() {
+    const finishIfReady = () => {
+      if (this.ending) return;
+      this.soloFinishPoll?.remove();
+      this.time.delayedCall(1200, () => this.endRace());
+    };
+
+    if (this.rivals.every(rival => rival.finished)) {
+      finishIfReady();
+      return;
+    }
+
+    this.soloFinishPoll = this.time.addEvent({
+      delay: 500,
+      loop: true,
+      callback: () => {
+        if (this.rivals.every(rival => rival.finished)) finishIfReady();
+      },
+    });
+    this.time.delayedCall(10000, () => {
+      this.soloFinishPoll?.remove();
+      this.endRace();
+    });
+  }
+
+  endRace() {
+    if (this.ending) return;
+    this.ending = true;
+
+    const list = [];
+    list.push({
+      id: this.network ? this.network.myId : 'player',
+      name: this.network ? this.network.playerName : 'Player',
+      finishTime: this.player.finishTime || this.elapsed,
+      lapTimes: this.player.lapTimes,
+      carDef: this.carDef,
+      carColor: this.carColor,
+      isPlayer: true,
+    });
+
+    this.remoteCars.forEach(r => {
+      list.push({
+        id: r.id,
+        name: r.name,
+        finishTime: r.finishTime || (this.elapsed + 99),
+        lapTimes: r.lapTimes,
+        carDef: r.car.carDef,
+        carColor: r.car.carColor,
+        isPlayer: false,
+      });
+    });
+
+    if (!this.network) {
+      this.rivals.forEach((riv, i) => {
+        list.push({
+          id: `ai-${i}`,
+          name: `Rival ${i + 1}`,
+          finishTime: riv.finished ? riv.finishTime : null,
+          lapTimes: riv.lapTimes,
+          carDef: riv.carDef,
+          carColor: riv.carColor,
+          isPlayer: false,
+        });
+      });
+    }
+
+    list.sort((a, b) => a.finishTime - b.finishTime);
+    const results = list.map((item, idx) => ({
+      ...item,
+      position: idx + 1,
+    }));
+
+    this.scene.start('ResultsScene', {
+      results,
+      network: this.network,
+      totalLaps: this.totalLaps,
+      carDef: this.carDef,
+      carColor: this.carColor,
+    });
+  }
+
   update(_, delta) {
     if (this.paused || !this.raceStarted) {
       this.audio.updateEngine(0, false, true);
       return;
     }
-    const dt = Math.min(delta / 1000, .04);
-    this.elapsed += dt;
-    const input = {
+    const dt = Math.min(delta / 1000, 0.04);
+    const opponentsStillRacing = this.network
+      ? Array.from(this.remoteCars.values()).some(racer => !racer.finished)
+      : this.rivals.some(racer => !racer.finished);
+    if (!this.player.finished || opponentsStillRacing) {
+      this.elapsed += dt;
+    }
+
+    const input = this.player.finished ? {
+      up: false, down: false, left: false, right: false, drift: false, nitro: false,
+    } : {
       up: this.keys.W.isDown || this.keys.UP.isDown || this.touchState.up,
       down: this.keys.S.isDown || this.keys.DOWN.isDown || this.touchState.down,
       left: this.keys.A.isDown || this.keys.LEFT.isDown || this.touchState.left,
@@ -236,34 +484,134 @@ export default class RaceScene extends Phaser.Scene {
       drift: this.keys.SPACE.isDown || this.touchState.drift,
       nitro: this.keys.SHIFT.isDown || this.touchState.nitro,
     };
+
     this.audio.updateEngine(this.player.speed, input.up, false);
     if (input.drift && !this.wasDrifting) this.audio.handbrake();
     this.wasDrifting = input.drift;
+
     this.player.update(input, dt, this.track);
-    this.rivals.forEach((car) => car.update({}, dt, this.track));
-    this.lapTime += dt;
+
+    this.syncFrame = (this.syncFrame || 0) + 1;
+    if (this.network && this.syncFrame % 2 === 0) {
+      this.network.sendState({
+        x: this.player.sprite.x,
+        y: this.player.sprite.y,
+        a: this.player.angle,
+        s: this.player.speed,
+        d: this.player.drifting,
+        l: this.player.lap,
+      });
+    }
+
+    this.remoteCars.forEach(r => r.car.update({}, dt, this.track));
+    this.rivals.forEach(car => car.update({}, dt, this.track));
+
+    if (!this.player.finished) {
+      this.lapTime += dt;
+    }
+
     const trackIndex = this.track.getNearest(this.player.sprite.x, this.player.sprite.y).index;
     if (this.lastTrackIndex > 100 && trackIndex < 20) {
       const completedTime = this.lapTime;
-      this.lap += 1;
+      this.player.lapTimes.push(completedTime);
       this.lapTime = 0;
+
       if (!this.bestLap || completedTime < this.bestLap) {
         this.bestLap = completedTime;
         localStorage.setItem('drift-legends-best-lap', String(completedTime));
       }
-      this.hud.showNotification('LAP COMPLETE');
+
+      this.player.lap += 1;
+      this.lap = this.player.lap;
+
+      if (this.player.lap > this.totalLaps && !this.player.finished) {
+        this.player.finished = true;
+        this.player.finishTime = this.elapsed;
+        this.hud.showNotification('RACE FINISHED!');
+
+        if (this.network) {
+          this.network.sendFinish(this.elapsed, this.player.lapTimes);
+          this.checkAllFinished();
+        } else {
+          this.waitForSoloResults();
+        }
+      } else {
+        this.hud.showNotification('LAP COMPLETE');
+      }
     }
     this.lastTrackIndex = trackIndex;
-    const progress = [this.player, ...this.rivals].map((car) => this.track.getNearest(car.sprite.x, car.sprite.y).index);
-    this.position = 1 + progress.filter((value) => value > trackIndex).length;
-    this.hud.update(this.player, this.score, this.lap, this.lapTime, this.bestLap, this.position);
-    this.cameras.main.scrollX = Phaser.Math.Linear(this.cameras.main.scrollX, this.player.sprite.x - this.scale.width / 2, .04);
-    this.cameras.main.scrollY = Phaser.Math.Linear(this.cameras.main.scrollY, this.player.sprite.y - this.scale.height / 2, .04);
-    if (this.elapsed > 1 && this.player.speed > 120) this.score += dt * 3;
+
+    const racers = [];
+    racers.push({
+      id: 'player',
+      finished: this.player.finished,
+      finishTime: this.player.finishTime,
+      lap: this.player.lap,
+      index: trackIndex,
+    });
+
+    this.remoteCars.forEach(r => {
+      const idx = this.track.getNearest(r.car.sprite.x, r.car.sprite.y).index;
+      racers.push({
+        id: r.id,
+        finished: r.finished,
+        finishTime: r.finishTime,
+        lap: r.car.lap,
+        index: idx,
+      });
+    });
+
+    this.rivals.forEach((riv, i) => {
+      const idx = this.track.getNearest(riv.sprite.x, riv.sprite.y).index;
+      racers.push({
+        id: `ai-${i}`,
+        finished: riv.finished,
+        finishTime: riv.finishTime,
+        lap: riv.lap || 1,
+        index: idx,
+      });
+    });
+
+    racers.sort((a, b) => {
+      if (a.finished && b.finished) return a.finishTime - b.finishTime;
+      if (a.finished) return -1;
+      if (b.finished) return 1;
+      const progA = a.lap * 128 + a.index;
+      const progB = b.lap * 128 + b.index;
+      return progB - progA;
+    });
+
+    const playerPos = racers.findIndex(r => r.id === 'player') + 1;
+    this.position = playerPos > 0 ? playerPos : 1;
+    const totalRacers = racers.length;
+
+    const minimapOpponents = this.remoteCars.size > 0 ? this.remoteCars : this.rivals;
+    this.hud.update(
+      this.player,
+      this.score,
+      this.lap,
+      this.lapTime,
+      this.bestLap,
+      this.position,
+      totalRacers,
+      this.track.points,
+      minimapOpponents,
+    );
+
+    this.cameras.main.scrollX = Phaser.Math.Linear(this.cameras.main.scrollX, this.player.sprite.x - this.scale.width / 2, 0.04);
+    this.cameras.main.scrollY = Phaser.Math.Linear(this.cameras.main.scrollY, this.player.sprite.y - this.scale.height / 2, 0.04);
+
+    if (this.elapsed > 1 && this.player.speed > 120 && !this.player.finished) {
+      this.score += dt * 3;
+    }
+
     const speedRatio = Phaser.Math.Clamp(this.player.speed / 520, 0, 1);
-    this.cameras.main.setZoom(1 - speedRatio * .06);
-    this.speedOverlay.setAlpha(Math.max(0, speedRatio - .72) * .08);
+    this.cameras.main.setZoom(1 - speedRatio * 0.06);
+    this.speedOverlay.setAlpha(Math.max(0, speedRatio - 0.72) * 0.08);
+
     const best = Number(localStorage.getItem('drift-legends-best') || 0);
-    if (this.score > best) localStorage.setItem('drift-legends-best', String(Math.floor(this.score)));
+    if (this.score > best) {
+      localStorage.setItem('drift-legends-best', String(Math.floor(this.score)));
+    }
   }
 }
