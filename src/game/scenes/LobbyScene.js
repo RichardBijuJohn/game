@@ -29,6 +29,7 @@ export default class LobbyScene extends Phaser.Scene {
     this.phase = this.network ? 2 : 1;
     this.joinCode = '';
     this.isJoiningCode = false;
+    this.connectionPending = false;
     this.customWaypoints = [];
     this.loopClosed = false;
   }
@@ -131,6 +132,8 @@ export default class LobbyScene extends Phaser.Scene {
       color: '#090c12',
       letterSpacing: 2,
     }).setOrigin(0.5);
+    this.createRoomBtn = createBtn;
+    this.createRoomText = createText;
 
     createBtn.on('pointerover', () => {
       createBtn.setFillStyle(0xff895d);
@@ -150,6 +153,8 @@ export default class LobbyScene extends Phaser.Scene {
       color: '#37e5dc',
       letterSpacing: 2,
     }).setOrigin(0.5);
+    this.joinRoomBtn = joinBtn;
+    this.joinRoomText = joinText;
 
     joinBtn.on('pointerover', () => {
       joinBtn.setFillStyle(0x1a2e3d);
@@ -169,6 +174,7 @@ export default class LobbyScene extends Phaser.Scene {
       fontFamily: 'DM Mono',
       fontSize: '15px',
       color: '#ffd166',
+      wordWrap: { width: 760 },
     }).setOrigin(0.5);
 
     // '← BACK' button → GarageScene (pass back carDef/carColor)
@@ -179,6 +185,7 @@ export default class LobbyScene extends Phaser.Scene {
       color: PALETTE.muted,
       letterSpacing: 2,
     }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+    this.backBtn = backBtn;
 
     backBtn.on('pointerover', () => {
       backBtn.setColor(PALETTE.text);
@@ -319,32 +326,71 @@ export default class LobbyScene extends Phaser.Scene {
   }
 
   async handleCreateRoom() {
+    if (this.connectionPending || this.phase !== 1) return;
     this.audio.ui();
+    this.setConnectionPending(true, 'CREATING ROOM...');
     this.statusText.setColor('#ffd166').setText('CREATING ROOM...');
+    const network = new NetworkSystem(this.playerName);
+    this.network = network;
     try {
-      this.network = new NetworkSystem(this.playerName);
-      await this.network.createRoom();
-      this.network.updateMyInfo(this.carDef.id, this.carColor);
+      await network.createRoom();
+      network.updateMyInfo(this.carDef.id, this.carColor);
       this.setupNetworkListeners();
       this.switchToPhase2();
     } catch (err) {
-      this.statusText.setColor('#ff4757').setText(`Error: ${err.message || 'Failed to create room'}`);
+      network.destroy();
+      if (this.network === network) this.network = null;
+      this.statusText.setColor('#ff4757').setText(`Could not create room: ${this.getNetworkErrorMessage(err)}`);
+    } finally {
+      if (this.phase === 1) this.setConnectionPending(false);
     }
   }
 
   async handleJoinRoom(code) {
+    if (this.connectionPending || this.phase !== 1) return;
+    this.setConnectionPending(true, 'CONNECTING...');
     this.statusText.setColor('#ffd166').setText(`CONNECTING TO ROOM ${code}...`);
+    const network = new NetworkSystem(this.playerName);
+    this.network = network;
     try {
-      this.network = new NetworkSystem(this.playerName);
-      await this.network.joinRoom(code);
-      this.network.updateMyInfo(this.carDef.id, this.carColor);
+      await network.joinRoom(code);
+      network.updateMyInfo(this.carDef.id, this.carColor);
       this.setupNetworkListeners();
       this.switchToPhase2();
     } catch (err) {
-      this.statusText.setColor('#ff4757').setText(`Error: ${err.message || 'Room not found'}`);
+      network.destroy();
+      if (this.network === network) this.network = null;
+      this.statusText.setColor('#ff4757').setText(this.getNetworkErrorMessage(err));
       this.joinCode = '';
       this.updateJoinCodeDisplay();
+    } finally {
+      if (this.phase === 1) this.setConnectionPending(false);
     }
+  }
+
+  setConnectionPending(pending, message = '') {
+    this.connectionPending = pending;
+    if (pending) {
+      this.createRoomBtn.disableInteractive().setFillStyle(0x334155);
+      this.joinRoomBtn.disableInteractive().setStrokeStyle(2, 0x334155);
+      this.backBtn.disableInteractive();
+      this.createRoomText.setText(message);
+      this.joinRoomText.setColor(PALETTE.muted);
+      return;
+    }
+
+    this.createRoomBtn.setInteractive({ useHandCursor: true }).setFillStyle(PALETTE.orange);
+    this.joinRoomBtn.setInteractive({ useHandCursor: true }).setStrokeStyle(2, PALETTE.cyan);
+    this.backBtn.setInteractive({ useHandCursor: true });
+    this.createRoomText.setText('CREATE ROOM');
+    this.joinRoomText.setColor('#37e5dc');
+  }
+
+  getNetworkErrorMessage(error) {
+    if (error?.type === 'network' || error?.type === 'socket-error' || error?.type === 'socket-closed') {
+      return 'Matchmaking server unavailable. Check your internet connection and retry.';
+    }
+    return error?.message || 'Matchmaking failed. Please try again.';
   }
 
   /* ═════════════════════════════════════════════════════════════════════
@@ -360,7 +406,7 @@ export default class LobbyScene extends Phaser.Scene {
       letterSpacing: 2,
     });
 
-    this.copyBtn = this.add.text(280, 58, '[COPY]', {
+    this.copyBtn = this.add.text(370, 58, '[COPY]', {
       fontFamily: 'DM Mono',
       fontSize: '14px',
       color: '#37e5dc',
@@ -386,6 +432,12 @@ export default class LobbyScene extends Phaser.Scene {
 
     // Custom track drawing modal
     this.createCustomTrackModal();
+    this.roomStatusText = this.add.text(640, 695, '', {
+      fontFamily: 'DM Mono',
+      fontSize: '11px',
+      color: '#ff4757',
+      wordWrap: { width: 720 },
+    }).setOrigin(0.5);
 
     this.phase2Container.add([
       this.roomCodeText,
@@ -394,6 +446,7 @@ export default class LobbyScene extends Phaser.Scene {
       this.settingsPanel,
       this.p2BottomControls,
       this.customTrackModal,
+      this.roomStatusText,
     ]);
   }
 
@@ -840,8 +893,11 @@ export default class LobbyScene extends Phaser.Scene {
 
     this.network.on('disconnected', () => {
       this.audio.ui();
-      alert('Disconnected from room');
-      this.handleLeaveRoom();
+      this.handleLeaveRoom('Disconnected from the room.');
+    });
+
+    this.network.on('network-error', error => {
+      this.roomStatusText.setText(`Connection issue: ${this.getNetworkErrorMessage(error)}`);
     });
 
     this.network.on('game-start', () => {
@@ -965,12 +1021,13 @@ export default class LobbyScene extends Phaser.Scene {
     }
   }
 
-  handleLeaveRoom() {
+  handleLeaveRoom(message = '') {
     this.audio.ui();
     if (this.network) {
       this.network.destroy();
       this.network = null;
     }
     this.switchToPhase1();
+    if (message) this.statusText.setColor('#ff4757').setText(message);
   }
 }

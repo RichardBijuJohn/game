@@ -26,33 +26,37 @@ export default class MenuScene extends Phaser.Scene {
     this.add.rectangle(0, 0, width, height, palette.ink).setOrigin(0);
     this.drawBackdrop(width, height);
 
-    this.add.text(76, 64, 'DRIFT / LEGENDS', {
+    const brand = this.add.text(76, 64, 'DRIFT / LEGENDS', {
       fontFamily: 'Arial, sans-serif',
       fontSize: '15px',
       fontStyle: 'bold',
       color: palette.cyan,
       letterSpacing: 4,
-    });
+    }).setAlpha(0).setY(76);
+    this.tweens.add({ targets: brand, alpha: 1, y: 64, duration: 500, ease: 'Sine.out' });
 
-    this.add.text(72, 152, 'OWN THE', {
+    const heroEyebrow = this.add.text(72, 152, 'OWN THE', {
       fontFamily: 'Arial, sans-serif',
       fontSize: '23px',
       fontStyle: 'bold',
       color: palette.muted,
       letterSpacing: 5,
-    });
-    this.add.text(66, 166, 'NIGHT.', {
+    }).setAlpha(0).setY(165);
+    const headline = this.add.text(66, 166, 'NIGHT.', {
       fontFamily: 'Arial, sans-serif',
       fontSize: '104px',
       fontStyle: 'bold',
       color: palette.text,
       letterSpacing: 1,
-    });
-    this.add.text(76, 285, 'Find your line. Hold the drift. Leave them behind.', {
+    }).setAlpha(0).setY(182);
+    const tagline = this.add.text(76, 285, 'Find your line. Hold the drift. Leave them behind.', {
       fontFamily: 'Arial, sans-serif',
       fontSize: '18px',
       color: palette.muted,
-    });
+    }).setAlpha(0);
+    this.tweens.add({ targets: heroEyebrow, alpha: 1, y: 152, duration: 420, delay: 120, ease: 'Sine.out' });
+    this.tweens.add({ targets: headline, alpha: 1, y: 166, duration: 650, delay: 220, ease: 'Back.out' });
+    this.tweens.add({ targets: tagline, alpha: 1, duration: 550, delay: 520, ease: 'Sine.out' });
 
     const best = Number(localStorage.getItem('drift-legends-best') || 0);
     this.add.rectangle(78, 360, 320, 76, palette.panel)
@@ -104,6 +108,14 @@ export default class MenuScene extends Phaser.Scene {
       buttonText.setScale(1);
     });
     button.on('pointerdown', () => this.enterGarage());
+    this.tweens.add({
+      targets: [button, buttonText],
+      scale: { from: 1, to: 1.035 },
+      duration: 850,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut',
+    });
 
     const audioLabel = this.add.text(80, 655, this.audio.muted ? 'SOUND OFF' : 'SOUND ON', {
       fontFamily: 'Arial, sans-serif',
@@ -139,28 +151,60 @@ export default class MenuScene extends Phaser.Scene {
     graphics.fillStyle(palette.orange, 0.045).fillCircle(940, 390, 210);
 
     const road = this.add.graphics();
+    const roadPoints = [
+      { x: 585, y: 120 },
+      { x: 820, y: 120 },
+      { x: 1090, y: 290 },
+      { x: 1050, y: 540 },
+      { x: 870, y: 675 },
+      { x: 700, y: 560 },
+      { x: 585, y: 380 },
+      { x: 585, y: 120 },
+    ];
     road.lineStyle(118, 0x131d29, 0.98);
-    road.strokePoints([
-      { x: 585, y: 120 },
-      { x: 820, y: 120 },
-      { x: 1090, y: 290 },
-      { x: 1050, y: 540 },
-      { x: 870, y: 675 },
-    ], false);
+    road.strokePoints(roadPoints, false);
     road.lineStyle(2, 0x526279, 0.34);
-    road.strokePoints([
-      { x: 585, y: 120 },
-      { x: 820, y: 120 },
-      { x: 1090, y: 290 },
-      { x: 1050, y: 540 },
-      { x: 870, y: 675 },
-    ], false);
+    road.strokePoints(roadPoints, false);
+    const laneLights = this.add.graphics();
+    laneLights.lineStyle(3, 0x51e6dd, 0.55);
+    for (let segment = 0; segment < roadPoints.length - 1; segment += 1) {
+      const start = roadPoints[segment];
+      const end = roadPoints[segment + 1];
+      const angle = Phaser.Math.Angle.Between(start.x, start.y, end.x, end.y);
+      for (let step = 1; step <= 3; step += 1) {
+        const progress = step / 4;
+        const x = Phaser.Math.Linear(start.x, end.x, progress);
+        const y = Phaser.Math.Linear(start.y, end.y, progress);
+        laneLights.lineBetween(
+          x - Math.cos(angle) * 8,
+          y - Math.sin(angle) * 8,
+          x + Math.cos(angle) * 8,
+          y + Math.sin(angle) * 8,
+        );
+      }
+    }
+    this.tweens.add({
+      targets: laneLights,
+      alpha: { from: 0.25, to: 0.9 },
+      duration: 1200,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
     for (let i = 0; i < 36; i += 1) {
       const x = Phaser.Math.Between(500, width - 30);
       const y = Phaser.Math.Between(26, height - 20);
       const dot = this.add.circle(x, y, Phaser.Math.FloatBetween(0.8, 2), i % 4 === 0 ? palette.orange : 0x64748b, 0.45);
       if (i % 3 === 0) {
-        this.tweens.add({ targets: dot, alpha: 0.12, duration: Phaser.Math.Between(900, 2200), yoyo: true, repeat: -1 });
+        this.tweens.add({
+          targets: dot,
+          alpha: { from: dot.alpha, to: 0.12 },
+          y: y - Phaser.Math.Between(8, 28),
+          duration: Phaser.Math.Between(1400, 3200),
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
       }
     }
 
@@ -173,7 +217,7 @@ export default class MenuScene extends Phaser.Scene {
   }
 
   drawHeroCar(width, height) {
-    const car = this.add.container(width - 390, 382);
+    const car = this.add.container(600, 120).setScale(0.52).setDepth(2);
     const glow = this.add.ellipse(0, 45, 490, 180, palette.cyan, 0.06);
     const shadow = this.add.ellipse(0, 8, 360, 116, 0x000000, 0.62);
     const body = this.add.graphics();
@@ -190,8 +234,24 @@ export default class MenuScene extends Phaser.Scene {
     body.fillStyle(0xf4ffff, 0.95).fillRoundedRect(154, 9, 16, 22, 6);
     const light = this.add.ellipse(192, 0, 230, 160, palette.orange, 0.12);
     car.add([glow, shadow, light, body]);
-    car.setAngle(-7);
-    this.tweens.add({ targets: car, y: car.y - 7, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    car.setAngle(0);
+    this.heroCar = car;
+    this.trailElapsed = 0;
+    this.tweens.chain({
+      targets: car,
+      loop: -1,
+      tweens: [
+        { x: 810, y: 120, angle: 0, duration: 1700, ease: 'Sine.inOut' },
+        { x: 1035, y: 250, angle: 30, duration: 1850, ease: 'Sine.inOut' },
+        { x: 1040, y: 480, angle: 90, duration: 1850, ease: 'Sine.inOut' },
+        { x: 870, y: 625, angle: 140, duration: 1750, ease: 'Sine.inOut' },
+        { x: 700, y: 550, angle: 205, duration: 1550, ease: 'Sine.inOut' },
+        { x: 600, y: 365, angle: 250, duration: 1650, ease: 'Sine.inOut' },
+        { x: 585, y: 130, angle: 270, duration: 1800, ease: 'Sine.inOut' },
+        { x: 600, y: 120, angle: 360, duration: 500, ease: 'Sine.inOut' },
+        { x: 810, y: 120, angle: 360, duration: 1400, ease: 'Sine.inOut' },
+      ],
+    });
 
     this.add.text(width - 386, 505, '06  /  BUILT TO SLIDE', {
       fontFamily: 'Arial, sans-serif',
@@ -206,6 +266,29 @@ export default class MenuScene extends Phaser.Scene {
       color: '#65728a',
       letterSpacing: 2,
     }).setOrigin(1, 0.5);
+  }
+
+  update(_, delta) {
+    if (!this.heroCar) return;
+    this.trailElapsed += delta;
+    if (this.trailElapsed < 115) return;
+    this.trailElapsed %= 115;
+
+    const rotation = Phaser.Math.DegToRad(this.heroCar.angle);
+    const puff = this.add.circle(
+      this.heroCar.x - Math.cos(rotation) * 92 + Phaser.Math.Between(-3, 3),
+      this.heroCar.y - Math.sin(rotation) * 92 + Phaser.Math.Between(-3, 3),
+      Phaser.Math.Between(3, 6),
+      Phaser.Math.Between(0, 1) ? palette.cyan : palette.orange,
+      0.42,
+    ).setDepth(1);
+    this.tweens.add({
+      targets: puff,
+      alpha: 0,
+      scale: 2.4,
+      duration: 520,
+      onComplete: () => puff.destroy(),
+    });
   }
 
   enterGarage() {
