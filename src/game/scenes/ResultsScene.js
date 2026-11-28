@@ -106,20 +106,15 @@ export default class ResultsScene extends Phaser.Scene {
     const sorted = [...this.results].sort((a, b) => {
       const aFinished = a.finishTime !== null && a.finishTime !== undefined && a.finishTime > 0;
       const bFinished = b.finishTime !== null && b.finishTime !== undefined && b.finishTime > 0;
-      if (aFinished && bFinished) {
-        if (a.position && b.position && a.position !== b.position) {
-          return a.position - b.position;
-        }
-        return a.finishTime - b.finishTime;
-      }
+      if (aFinished && bFinished) return a.finishTime - b.finishTime;
       if (aFinished) return -1;
       if (bFinished) return 1;
       return 0;
     });
 
     const rowW = 680;
-    const rowH = 56;
-    const rowGap = 12;
+    const rowH = 52;
+    const rowGap = 8;
 
     sorted.forEach((entry, idx) => {
       const isFinished = entry.finishTime !== null && entry.finishTime !== undefined && entry.finishTime > 0;
@@ -222,6 +217,44 @@ export default class ResultsScene extends Phaser.Scene {
 
       row.add([rowBg, badgeBg, badgeText, nameText, timeText]);
       listContainer.add(row);
+    });
+
+    this.createLapSplits(sorted);
+  }
+
+  createLapSplits(sorted) {
+    const player = sorted.find(entry => entry.isPlayer) || sorted[0];
+    const laps = (player?.lapTimes || []).filter(time => Number.isFinite(time) && time > 0);
+    if (!laps.length) return;
+
+    const panelY = 150 + sorted.length * 60;
+    const fastestLap = Math.min(...laps);
+    this.add.rectangle(640, panelY + 40, 680, 82, PALETTE.panel)
+      .setStrokeStyle(1, PALETTE.panelBorder);
+    this.add.text(640, panelY + 14, 'YOUR LAP SPLITS  /  GOLD = FASTEST', {
+      fontFamily: 'DM Mono',
+      fontSize: '10px',
+      color: PALETTE.muted,
+      letterSpacing: 1,
+    }).setOrigin(0.5);
+
+    const columns = Math.min(5, laps.length);
+    const cardWidth = 118;
+    const gap = 8;
+    const startX = 640 - (columns * cardWidth + (columns - 1) * gap) / 2;
+    laps.forEach((time, index) => {
+      const row = Math.floor(index / 5);
+      const column = index % 5;
+      const x = startX + column * (cardWidth + gap);
+      const y = panelY + 34 + row * 24;
+      const fastest = time === fastestLap;
+      this.add.rectangle(x + cardWidth / 2, y + 10, cardWidth, 20, fastest ? 0x4a3b1a : 0x090c12)
+        .setStrokeStyle(1, fastest ? PALETTE.gold : PALETTE.panelBorder);
+      this.add.text(x + cardWidth / 2, y + 10, `LAP ${index + 1}  ${this.formatTime(time)}`, {
+        fontFamily: 'DM Mono',
+        fontSize: '9px',
+        color: fastest ? '#ffd166' : PALETTE.text,
+      }).setOrigin(0.5);
     });
   }
 

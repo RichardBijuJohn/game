@@ -17,9 +17,9 @@ export default class RaceScene extends Phaser.Scene {
     this.lapTime = 0;
     this.lastTrackIndex = 0;
     this.position = 1;
-    this.bestLap = Number(localStorage.getItem('drift-legends-best-lap') || 0);
+    this.bestLap = 0;
     this.audio = getSharedAudio();
-    this.touchState = { up: false, down: false, left: false, right: false, drift: false, nitro: false };
+    this.touchState = { left: false, right: false, drift: false };
     this.sparkCount = 0;
     this.boostCount = 0;
     this.dustCount = 0;
@@ -56,6 +56,11 @@ export default class RaceScene extends Phaser.Scene {
     this.totalLaps = this.gameData.totalLaps || 3;
     this.carDef = this.gameData.carDef || CAR_DEFS[0];
     this.carColor = this.gameData.carColor ?? this.carDef.color;
+    this.trackId = this.gameData.trackId || 'tokyo';
+    this.bestLapKey = `drift-legends-best-lap-${this.trackId}`;
+    const savedBest = localStorage.getItem(this.bestLapKey);
+    const previousBest = this.trackId === 'tokyo' ? localStorage.getItem('drift-legends-best-lap') : null;
+    this.bestLap = Number(savedBest || previousBest || 0);
   }
 
   create() {
@@ -63,9 +68,9 @@ export default class RaceScene extends Phaser.Scene {
     this.cameras.main.fadeIn(350, 9, 12, 18);
     this.add.rectangle(0, 0, 1600, 900, 0x111924).setOrigin(0);
 
-    const trackParam = this.gameData.customTrack || this.gameData.trackId || 'tokyo';
+    const trackParam = this.gameData.customTrack || this.trackId;
     this.track = new TrackSystem(this, trackParam);
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,SHIFT,ESC,R');
+    this.keys = this.input.keyboard.addKeys('A,D,LEFT,RIGHT,SPACE,ESC,R');
 
     const start = this.track.getPoint(0.02);
     const next = this.track.getPoint(0.03);
@@ -74,6 +79,7 @@ export default class RaceScene extends Phaser.Scene {
     this.player = new Car(this, start.x, start.y, this.carDef, this.carColor, true, false);
     this.player.angle = startAngle;
     this.player.sprite.rotation = startAngle;
+    this.lastTrackIndex = this.track.getNearest(start.x, start.y).index;
 
     if (this.network && this.gameData.players && this.gameData.players.length > 1) {
       this.rivals = [];
@@ -218,10 +224,7 @@ export default class RaceScene extends Phaser.Scene {
     const controls = [
       ['◀', 74, 606, 'left'],
       ['▶', 164, 606, 'right'],
-      ['▲', width - 80, 575, 'up'],
-      ['▼', width - 80, 660, 'down'],
-      ['DRIFT', width - 230, 640, 'drift'],
-      ['NITRO', width - 350, 640, 'nitro'],
+      ['DRIFT', width - 150, 640, 'drift'],
     ];
     controls.forEach(([label, x, y, key]) => {
       const button = this.add.text(x, y, label, {
@@ -475,17 +478,14 @@ export default class RaceScene extends Phaser.Scene {
     }
 
     const input = this.player.finished ? {
-      up: false, down: false, left: false, right: false, drift: false, nitro: false,
+      left: false, right: false, drift: false,
     } : {
-      up: this.keys.W.isDown || this.keys.UP.isDown || this.touchState.up,
-      down: this.keys.S.isDown || this.keys.DOWN.isDown || this.touchState.down,
       left: this.keys.A.isDown || this.keys.LEFT.isDown || this.touchState.left,
       right: this.keys.D.isDown || this.keys.RIGHT.isDown || this.touchState.right,
       drift: this.keys.SPACE.isDown || this.touchState.drift,
-      nitro: this.keys.SHIFT.isDown || this.touchState.nitro,
     };
 
-    this.audio.updateEngine(this.player.speed, input.up, false);
+    this.audio.updateEngine(this.player.speed, !this.player.finished, false);
     if (input.drift && !this.wasDrifting) this.audio.handbrake();
     this.wasDrifting = input.drift;
 
@@ -513,13 +513,17 @@ export default class RaceScene extends Phaser.Scene {
     const trackIndex = this.track.getNearest(this.player.sprite.x, this.player.sprite.y).index;
     if (this.lastTrackIndex > 100 && trackIndex < 20) {
       const completedTime = this.lapTime;
+      const previousLap = this.player.lapTimes.length
+        ? this.player.lapTimes[this.player.lapTimes.length - 1]
+        : null;
       this.player.lapTimes.push(completedTime);
       this.lapTime = 0;
 
       if (!this.bestLap || completedTime < this.bestLap) {
         this.bestLap = completedTime;
-        localStorage.setItem('drift-legends-best-lap', String(completedTime));
+        localStorage.setItem(this.bestLapKey, String(completedTime));
       }
+      this.hud.setLastLap(completedTime, previousLap, completedTime <= this.bestLap);
 
       this.player.lap += 1;
       this.lap = this.player.lap;
@@ -601,11 +605,7 @@ export default class RaceScene extends Phaser.Scene {
     this.cameras.main.scrollX = Phaser.Math.Linear(this.cameras.main.scrollX, this.player.sprite.x - this.scale.width / 2, 0.04);
     this.cameras.main.scrollY = Phaser.Math.Linear(this.cameras.main.scrollY, this.player.sprite.y - this.scale.height / 2, 0.04);
 
-    if (this.elapsed > 1 && this.player.speed > 120 && !this.player.finished) {
-      this.score += dt * 3;
-    }
-
-    const speedRatio = Phaser.Math.Clamp(this.player.speed / 520, 0, 1);
+    const speedRatio = Phaser.Math.Clamp(this.player.speed / 280, 0, 1);
     this.cameras.main.setZoom(1 - speedRatio * 0.06);
     this.speedOverlay.setAlpha(Math.max(0, speedRatio - 0.72) * 0.08);
 
