@@ -8,14 +8,24 @@ visuals and audio are generated locally; no game asset downloads are required.
 
 ## Run locally
 
-From the project folder:
+From the project folder, install dependencies and start the game:
 
 ```powershell
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite, usually `http://localhost:5173`.
+Open the local URL printed by Vite, usually `http://localhost:5173`. To use
+global time-trial records locally, start the leaderboard API in a second
+terminal:
+
+```powershell
+npm run api
+```
+
+The Vite development server proxies `/api` requests to the API on
+`http://127.0.0.1:3001`. If the API is stopped, time trials still run and keep
+local best laps, while the global leaderboard reports that it is unavailable.
 
 To verify a production build:
 
@@ -23,6 +33,32 @@ To verify a production build:
 npm run build
 npm run preview
 ```
+
+## Global time trials
+
+The track-selection screen links to a solo time-trial page with all ten
+circuits and each circuit's global fastest laps. Time-trial races are one lap;
+completed laps are submitted to the Node API, which keeps each driver's best
+time per track and returns the top 50. Local best laps are stored separately in
+the browser.
+
+For production, build the client and run the API/static server together:
+
+```powershell
+npm run build
+npm start
+```
+
+The server listens on port `3001` by default (override with `PORT`) and serves
+the production `dist` directory as well as `/api`. Records are stored in
+`server/data/lap-records.json`; set `LEADERBOARD_FILE` to a path on persistent
+mounted storage when deploying, otherwise records may be lost when the
+deployment is replaced.
+
+The public leaderboard accepts anonymous lap submissions without account
+verification or anti-cheat validation. It validates input and limits request
+rates, but submitted times and driver names are not authenticated and should
+not be treated as verified competition results.
 
 ## Controls
 
@@ -73,12 +109,14 @@ drift-legends/
 │   │   │   ├── MenuScene.js    # Home screen
 │   │   │   ├── GarageScene.js  # Car and paint selection
 │   │   │   ├── TrackSelectScene.js # Ten course previews and solo selection
+│   │   │   ├── TimeTrialScene.js # Solo time trials and global records
 │   │   │   ├── LobbyScene.js   # Multiplayer room and race settings
 │   │   │   ├── RaceScene.js    # Solo and multiplayer racing
 │   │   │   └── ResultsScene.js # Post-race standings
 │   │   ├── objects/Car.js      # Car visuals and driving physics
-│   │   ├── systems/            # Audio, networking, and procedural tracks
+│   │   ├── systems/            # Audio, networking, tracks, and leaderboard
 │   │   └── ui/HUD.js           # Speed, drift score, and control hints
+├── server/index.js             # Leaderboard API and production static server
 │   └── styles/main.css         # Full-window page styling
 ├── index.html
 └── package.json

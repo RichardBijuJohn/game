@@ -137,9 +137,9 @@ export default class HUD {
     gfx.arc(cx, cy, r, Phaser.Math.DegToRad(210), Phaser.Math.DegToRad(330), false);
     gfx.strokePath();
 
-    // Ticks at 0–140 km/h.
-    for (let kmh = 0; kmh <= 140; kmh += 20) {
-      const ratio = kmh / 140;
+    // Ticks at 0–180 km/h.
+    for (let kmh = 0; kmh <= 180; kmh += 20) {
+      const ratio = kmh / 180;
       const deg = 210 + ratio * 120;
       const rad = Phaser.Math.DegToRad(deg);
       const isMajor = kmh % 100 === 0;
@@ -162,8 +162,8 @@ export default class HUD {
     gfx.clear();
 
     const kmh = Math.round(speed * 0.42);
-    const clampedKmh = Phaser.Math.Clamp(kmh, 0, 140);
-    const ratio = clampedKmh / 140;
+    const clampedKmh = Phaser.Math.Clamp(kmh, 0, 180);
+    const ratio = clampedKmh / 180;
 
     const startDeg = 210;
     const needleDeg = startDeg + ratio * 120;
@@ -174,7 +174,7 @@ export default class HUD {
 
     // Active speed arc
     if (ratio > 0.02) {
-      gfx.lineStyle(5, kmh > 120 ? 0xff273f : kmh > 80 ? 0xff6b35 : 0x37e5dc, 0.85);
+      gfx.lineStyle(5, kmh > 160 ? 0xff273f : kmh > 110 ? 0xff6b35 : 0x37e5dc, 0.85);
       gfx.beginPath();
       gfx.arc(cx, cy, this.gaugeRadius, Phaser.Math.DegToRad(startDeg), needleRad, false);
       gfx.strokePath();
