@@ -49,15 +49,15 @@ export const COLOR_OPTIONS = [
 /** Convert a stat value (1–10) into physics constants. */
 export function statsToPhysics(stats) {
   return {
-    maxSpeed:            420 + stats.speed * 26,
-    acceleration:        300 + stats.acceleration * 24,
-    reverseAcceleration: 180 + stats.acceleration * 8,
-    braking:             520 + stats.grip * 12,
-    rollingFriction:     85 + stats.grip * 2,
+    maxSpeed:            210 + stats.speed * 6,
+    acceleration:        105 + stats.acceleration * 8,
+    reverseAcceleration: 0,
+    braking:             0,
+    rollingFriction:     72 + stats.grip * 2,
     normalGrip:          7.5 + stats.grip * 0.7,
-    driftGrip:           1.6 + stats.grip * 0.12,
-    steering:            2.2 + stats.grip * 0.06,
-    nitroBoost:          160 + stats.turbo * 18,
-    reverseSpeed:        -120 - stats.speed * 4,
+    driftGrip:           1.9 + stats.grip * 0.14,
+    steering:            2.6 + stats.grip * 0.07,
+    nitroBoost:          0,
+    reverseSpeed:        0,
   };
 }

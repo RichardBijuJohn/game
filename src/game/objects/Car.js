@@ -108,54 +108,37 @@ export default class Car {
     const steering = (input.left ? -1 : 0) + (input.right ? 1 : 0);
     const handbrake = input.drift && Math.abs(forwardSpeed) > 85;
 
-    if (input.up) {
-      const boostAcceleration = input.nitro ? this.physics.nitroBoost : 0;
-      this.velocity.add(forward.clone().scale((this.physics.acceleration + boostAcceleration) * dt));
-    } else if (input.down && forwardSpeed > 15) {
-      this.velocity.add(forward.clone().scale(-this.physics.braking * dt));
-    } else if (input.down) {
-      this.velocity.add(forward.clone().scale(-this.physics.reverseAcceleration * dt));
-    }
+    this.velocity.add(forward.clone().scale(this.physics.acceleration * dt));
 
     const surface = track.getSurface(this.sprite.x, this.sprite.y);
     this.offRoad = surface.name !== 'road';
     const surfaceGrip = surface.grip;
     const targetGrip = (handbrake ? this.physics.driftGrip : this.physics.normalGrip) * surfaceGrip;
     this.velocity.add(right.clone().scale(-lateralSpeed * Math.min(1, targetGrip * dt)));
-    if (!input.up && !input.down) {
-      this.velocity.add(this.velocity.clone().scale(-Math.min(1, (this.physics.rollingFriction * dt) / Math.max(100, this.velocity.length()))));
-    }
+    this.velocity.add(this.velocity.clone().scale(-Math.min(1, (this.physics.rollingFriction * dt) / Math.max(100, this.velocity.length()))));
 
     const speedRatio = Phaser.Math.Clamp(Math.abs(forwardSpeed) / this.physics.maxSpeed, 0, 1);
     const reverseDirection = forwardSpeed < -10 ? -1 : 1;
     this.angle += steering * this.physics.steering * (0.22 + speedRatio * 0.95) * reverseDirection * (handbrake ? 1.25 : 1) * dt;
 
-    const maxAllowedSpeed = input.nitro && input.up ? (this.physics.maxSpeed + this.physics.nitroBoost) : this.physics.maxSpeed;
-    this.velocity.limit(maxAllowedSpeed);
-
-    if (this.velocity.dot(forward) < this.physics.reverseSpeed) {
-      this.velocity = forward.clone().scale(this.physics.reverseSpeed).add(right.clone().scale(lateralSpeed));
-    }
+    this.velocity.limit(this.physics.maxSpeed);
 
     this.sprite.x += this.velocity.x * dt * surface.speed;
     this.sprite.y += this.velocity.y * dt * surface.speed;
+    this.resolveTrackCollision(track, dt);
     this.speed = this.velocity.length();
     this.sprite.rotation = this.angle;
 
-    if (this.offRoad && this.speed > 80 && Math.random() < dt * 18) {
+    if (this.offRoad && this.speed > 45 && Math.random() < dt * 18) {
       this.scene.spawnDust(this.sprite.x, this.sprite.y);
     }
-    this.resolveTrackCollision(track, dt);
-    this.updateVisualState(input.down || forwardSpeed < -5, handbrake);
+    this.updateVisualState(false, handbrake);
 
     if (Math.abs(lateralSpeed) > 115 && !handbrake) {
       this.scene.audio.squeal(Math.min(1, Math.abs(lateralSpeed) / 220));
     }
     this.updateDrift(handbrake, forwardSpeed, lateralSpeed, dt);
 
-    if (input.nitro && input.up && forwardSpeed > 280) {
-      this.scene.spawnBoost(this.sprite.x, this.sprite.y, this.angle);
-    }
   }
 
   updateAi(dt, track) {
@@ -186,20 +169,34 @@ export default class Car {
   resolveTrackCollision(track, dt) {
     this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
     const nearest = track.getNearest(this.sprite.x, this.sprite.y);
-    if (nearest.distance <= 72) return;
+    const safeDistance = track.safeDistance;
+    if (nearest.distance <= safeDistance) return;
 
-    const safePoint = track.points[nearest.index];
-    const normal = new Phaser.Math.Vector2(safePoint.x - this.sprite.x, safePoint.y - this.sprite.y).normalize();
-    this.sprite.x = safePoint.x + normal.x * 46;
-    this.sprite.y = safePoint.y + normal.y * 46;
-    const intoWall = this.velocity.dot(normal);
-    if (intoWall > 0 && this.collisionCooldown === 0) {
-      this.velocity.subtract(normal.clone().scale(intoWall * 1.45));
-      this.velocity.scale(0.42);
-      this.scene.onMajorCollision();
-      this.scene.showCollision(this.sprite.x, this.sprite.y);
-      this.collisionCooldown = 0.28;
+    const offset = new Phaser.Math.Vector2(
+      this.sprite.x - nearest.point.x,
+      this.sprite.y - nearest.point.y,
+    );
+    const normal = offset.normalize();
+    this.sprite.x = nearest.point.x + normal.x * safeDistance;
+    this.sprite.y = nearest.point.y + normal.y * safeDistance;
+
+    const outwardSpeed = this.velocity.dot(normal);
+    if (outwardSpeed > 0) {
+      this.velocity.subtract(normal.scale(outwardSpeed));
+      if (this.collisionCooldown === 0) {
+        this.velocity.scale(0.82);
+        this.collisionCooldown = 0.35;
+      }
     }
+
+    const start = track.points[nearest.index];
+    const end = track.points[(nearest.index + 1) % track.points.length];
+    const tangent = new Phaser.Math.Vector2(end.x - start.x, end.y - start.y).normalize();
+    const forward = new Phaser.Math.Vector2(Math.cos(this.angle), Math.sin(this.angle));
+    if (forward.dot(tangent) < 0) tangent.negate();
+    const targetAngle = Math.atan2(tangent.y, tangent.x);
+    const angleDelta = Phaser.Math.Angle.Wrap(targetAngle - this.angle);
+    this.angle = Phaser.Math.Angle.Wrap(this.angle + Phaser.Math.Clamp(angleDelta, -dt * 4, dt * 4));
   }
 
   updateVisualState(braking, handbrake) {
