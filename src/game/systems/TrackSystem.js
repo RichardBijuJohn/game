@@ -77,6 +77,10 @@ export class TrackSystem {
       const presetId = typeof trackIdOrCustom === 'string' ? trackIdOrCustom.toLowerCase() : 'tokyo';
       this.generatePreset(presetId);
     }
+    this.length = this.points.reduce((total, point, index) => {
+      const next = this.points[(index + 1) % this.points.length];
+      return total + Phaser.Math.Distance.Between(point.x, point.y, next.x, next.y);
+    }, 0);
   }
 
   generatePreset(presetId) {
