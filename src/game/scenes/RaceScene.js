@@ -18,6 +18,7 @@ export default class RaceScene extends Phaser.Scene {
     this.lastTrackIndex = 0;
     this.position = 1;
     this.bestLap = 0;
+    this.driftMedalTier = 0;
     this.audio = getSharedAudio();
     this.touchState = { left: false, right: false, drift: false };
     this.sparkCount = 0;
@@ -39,6 +40,7 @@ export default class RaceScene extends Phaser.Scene {
     this.raceStarted = false;
     this.lap = 1;
     this.lapTime = 0;
+    this.driftMedalTier = 0;
     this.lastTrackIndex = 0;
     this.position = 1;
     this.raceEnded = false;
@@ -58,6 +60,13 @@ export default class RaceScene extends Phaser.Scene {
     this.carColor = this.gameData.carColor ?? this.carDef.color;
     this.trackId = this.gameData.trackId || 'tokyo';
     this.bestLapKey = `drift-legends-best-lap-${this.trackId}`;
+    this.trackBestScoreKey = `drift-legends-best-score-${this.trackId}`;
+    this.trackBestScore = Number(localStorage.getItem(this.trackBestScoreKey) || 0);
+    this.driftMedalThresholds = {
+      bronze: this.totalLaps * 450,
+      silver: this.totalLaps * 900,
+      gold: this.totalLaps * 1500,
+    };
     const savedBest = localStorage.getItem(this.bestLapKey);
     const previousBest = this.trackId === 'tokyo' ? localStorage.getItem('drift-legends-best-lap') : null;
     this.bestLap = Number(savedBest || previousBest || 0);
@@ -327,6 +336,7 @@ export default class RaceScene extends Phaser.Scene {
     this.audio.squeal(Math.min(1, Math.abs(lateralSpeed) / 220));
     this.score += Math.max(1, Math.abs(lateralSpeed) * Phaser.Math.RadToDeg(driftAngle) * 0.012)
       * car.comboMultiplier * dt;
+    this.checkDriftMedals();
     if (car.driftTime > 0.18 && Math.floor(car.driftTime * 10) % 8 === 0) {
       const label = car.driftTime > 2.2 ? 'PERFECT DRIFT' : car.driftTime > 1.1 ? 'GREAT DRIFT' : 'NICE DRIFT';
       this.hud.showNotification(label);
@@ -341,9 +351,25 @@ export default class RaceScene extends Phaser.Scene {
       return;
     }
     this.score += car.driftPoints * car.comboMultiplier;
+    this.checkDriftMedals();
     this.hud.showNotification(car.comboMultiplier >= 2.5 ? 'PERFECT DRIFT' : car.comboMultiplier >= 1.5 ? 'GREAT DRIFT' : 'NICE DRIFT');
     car.driftTime = 0;
     car.driftPoints = 0;
+  }
+
+  checkDriftMedals() {
+    const thresholds = [
+      { score: this.driftMedalThresholds.bronze, label: 'BRONZE' },
+      { score: this.driftMedalThresholds.silver, label: 'SILVER' },
+      { score: this.driftMedalThresholds.gold, label: 'GOLD' },
+    ];
+    let earnedTier = this.driftMedalTier;
+    while (this.driftMedalTier < thresholds.length && this.score >= thresholds[this.driftMedalTier].score) {
+      this.driftMedalTier += 1;
+    }
+    if (this.driftMedalTier > earnedTier) {
+      this.hud.showNotification(`${thresholds[this.driftMedalTier - 1].label} DRIFT MEDAL!`);
+    }
   }
 
   onMajorCollision() {
@@ -455,12 +481,22 @@ export default class RaceScene extends Phaser.Scene {
       position: idx + 1,
     }));
 
+    const driftScore = Math.floor(this.score);
+    const newTrackRecord = driftScore > this.trackBestScore;
+    if (newTrackRecord) {
+      this.trackBestScore = driftScore;
+      localStorage.setItem(this.trackBestScoreKey, String(driftScore));
+    }
+
     this.scene.start('ResultsScene', {
       results,
       network: this.network,
       totalLaps: this.totalLaps,
       carDef: this.carDef,
       carColor: this.carColor,
+      driftScore,
+      trackBestScore: this.trackBestScore,
+      newTrackRecord,
     });
   }
 
@@ -600,6 +636,7 @@ export default class RaceScene extends Phaser.Scene {
       totalRacers,
       this.track.points,
       minimapOpponents,
+      this.driftMedalThresholds,
     );
 
     this.cameras.main.scrollX = Phaser.Math.Linear(this.cameras.main.scrollX, this.player.sprite.x - this.scale.width / 2, 0.04);

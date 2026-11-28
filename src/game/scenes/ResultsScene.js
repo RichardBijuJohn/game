@@ -25,6 +25,9 @@ export default class ResultsScene extends Phaser.Scene {
     this.carDef = data?.carDef || null;
     this.carColor = data?.carColor !== undefined ? data.carColor : 0xff6b35;
     this.totalLaps = data?.totalLaps || 3;
+    this.driftScore = Number(data?.driftScore || 0);
+    this.trackBestScore = Number(data?.trackBestScore || 0);
+    this.newTrackRecord = Boolean(data?.newTrackRecord);
 
     // Fallback data for standalone testing
     if (!this.results || this.results.length === 0) {
@@ -56,6 +59,8 @@ export default class ResultsScene extends Phaser.Scene {
       letterSpacing: 4,
     }).setOrigin(0.5);
 
+    this.createDriftSummary();
+
     // Leaderboard list, centered
     this.createLeaderboard();
 
@@ -68,6 +73,54 @@ export default class ResultsScene extends Phaser.Scene {
       if (this.network) this.startRematch();
       else this.returnToMenu();
     });
+  }
+
+  createDriftSummary() {
+    const thresholds = [
+      { name: 'BRONZE', score: this.totalLaps * 450, color: PALETTE.bronze },
+      { name: 'SILVER', score: this.totalLaps * 900, color: PALETTE.silver },
+      { name: 'GOLD', score: this.totalLaps * 1500, color: PALETTE.gold },
+    ];
+    const medal = thresholds.filter(tier => this.driftScore >= tier.score).pop();
+    const record = this.newTrackRecord
+      ? 'NEW TRACK RECORD!'
+      : `BEST ${this.trackBestScore.toLocaleString()}`;
+
+    this.add.rectangle(640, 123, 760, 48, PALETTE.panel)
+      .setStrokeStyle(1, medal?.color || PALETTE.panelBorder);
+    this.add.text(290, 109, 'DRIFT MEDAL', {
+      fontFamily: 'DM Mono',
+      fontSize: '9px',
+      color: PALETTE.muted,
+    });
+    this.add.text(290, 125, medal?.name || 'KEEP SLIDING', {
+      fontFamily: 'Barlow Condensed',
+      fontSize: '20px',
+      fontStyle: '800',
+      color: medal ? `#${medal.color.toString(16).padStart(6, '0')}` : PALETTE.text,
+    });
+    this.add.text(640, 109, 'DRIFT SCORE', {
+      fontFamily: 'DM Mono',
+      fontSize: '9px',
+      color: PALETTE.muted,
+    }).setOrigin(0.5, 0);
+    this.add.text(640, 125, this.driftScore.toLocaleString(), {
+      fontFamily: 'Barlow Condensed',
+      fontSize: '20px',
+      fontStyle: '800',
+      color: PALETTE.text,
+    }).setOrigin(0.5, 0);
+    this.add.text(990, 109, 'COURSE RECORD', {
+      fontFamily: 'DM Mono',
+      fontSize: '9px',
+      color: PALETTE.muted,
+    }).setOrigin(1, 0);
+    this.add.text(990, 125, record, {
+      fontFamily: 'Barlow Condensed',
+      fontSize: '18px',
+      fontStyle: '800',
+      color: this.newTrackRecord ? '#ffd166' : PALETTE.text,
+    }).setOrigin(1, 0);
   }
 
   createBackground() {
@@ -100,7 +153,7 @@ export default class ResultsScene extends Phaser.Scene {
   }
 
   createLeaderboard() {
-    const listContainer = this.add.container(640, 145);
+    const listContainer = this.add.container(640, 185);
 
     // Sort entries: finished players first sorted by position/finishTime, DNF at bottom
     const sorted = [...this.results].sort((a, b) => {
@@ -227,7 +280,7 @@ export default class ResultsScene extends Phaser.Scene {
     const laps = (player?.lapTimes || []).filter(time => Number.isFinite(time) && time > 0);
     if (!laps.length) return;
 
-    const panelY = 150 + sorted.length * 60;
+    const panelY = 190 + sorted.length * 60;
     const fastestLap = Math.min(...laps);
     this.add.rectangle(640, panelY + 40, 680, 82, PALETTE.panel)
       .setStrokeStyle(1, PALETTE.panelBorder);
