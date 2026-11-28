@@ -49,8 +49,8 @@ export const COLOR_OPTIONS = [
 /** Convert a stat value (1–10) into physics constants. */
 export function statsToPhysics(stats) {
   return {
-    maxSpeed:            210 + stats.speed * 6,
-    acceleration:        105 + stats.acceleration * 8,
+    maxSpeed:            230 + stats.speed * 6,
+    acceleration:        115 + stats.acceleration * 8,
     reverseAcceleration: 0,
     braking:             0,
     rollingFriction:     72 + stats.grip * 2,

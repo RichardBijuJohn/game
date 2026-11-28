@@ -11,12 +11,18 @@ export default class Car {
     this.carColor = carColor ?? this.carDef.color;
     this.accent = this.carDef.accent ?? 0xffffff;
     this.physics = statsToPhysics(this.carDef.stats);
+    if (isPlayer) {
+      this.physics.maxSpeed *= 1.35;
+      this.physics.acceleration *= 1.25;
+    }
 
     this.velocity = new Phaser.Math.Vector2();
     this.angle = -Math.PI / 2;
     this.speed = 0;
     this.progress = isPlayer ? 0.02 : Phaser.Math.FloatBetween(0.08, 0.36);
     this.lapStartedAt = 0;
+    this.aiPace = Phaser.Math.FloatBetween(0.96, 1.04);
+    this.aiLaneOffset = Phaser.Math.FloatBetween(-32, 32);
 
     this.drifting = false;
     this.driftTime = 0;
@@ -143,7 +149,20 @@ export default class Car {
 
   updateAi(dt, track) {
     if (this.finished) return;
-    this.progress += dt * 0.035;
+    const pointIndex = Math.floor(this.progress * track.points.length) % track.points.length;
+    const current = track.points[pointIndex];
+    const nextSegment = track.points[(pointIndex + 1) % track.points.length];
+    const afterNext = track.points[(pointIndex + 2) % track.points.length];
+    const currentAngle = Phaser.Math.Angle.Between(current.x, current.y, nextSegment.x, nextSegment.y);
+    const nextAngle = Phaser.Math.Angle.Between(nextSegment.x, nextSegment.y, afterNext.x, afterNext.y);
+    const cornering = Phaser.Math.Clamp(
+      Math.abs(Phaser.Math.Angle.Wrap(nextAngle - currentAngle)) * 0.12,
+      0,
+      0.14,
+    );
+    const targetSpeed = this.physics.maxSpeed * this.aiPace * (1 - cornering);
+    const trackLength = track.length;
+    this.progress += (targetSpeed / trackLength) * dt;
     if (this.progress >= 1) {
       this.progress -= 1;
       this.lapTimes.push(this.scene.elapsed - this.lapStartedAt);
@@ -160,10 +179,12 @@ export default class Car {
     const next = track.getPoint(this.progress + 0.01);
     this.angle = Phaser.Math.Angle.Between(target.x, target.y, next.x, next.y);
     const follow = 1 - Math.exp(-dt * 10);
-    this.sprite.x = Phaser.Math.Linear(this.sprite.x, target.x, follow);
-    this.sprite.y = Phaser.Math.Linear(this.sprite.y, target.y, follow);
+    const laneX = -Math.sin(this.angle) * this.aiLaneOffset;
+    const laneY = Math.cos(this.angle) * this.aiLaneOffset;
+    this.sprite.x = Phaser.Math.Linear(this.sprite.x, target.x + laneX, follow);
+    this.sprite.y = Phaser.Math.Linear(this.sprite.y, target.y + laneY, follow);
     this.sprite.rotation = this.angle;
-    this.speed = this.physics ? (this.physics.maxSpeed * 0.55) : 240;
+    this.speed = targetSpeed;
   }
 
   resolveTrackCollision(track, dt) {
