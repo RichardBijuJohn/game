@@ -191,6 +191,27 @@ export default class TrackSelectScene extends Phaser.Scene {
     }).setInteractive({ useHandCursor: true });
     back.on('pointerdown', () => this.goBack());
 
+    const timeTrial = this.add.rectangle(820, 682, 250, 52, COLORS.panel)
+      .setStrokeStyle(1, COLORS.cyan)
+      .setInteractive({ useHandCursor: true });
+    const timeTrialText = this.add.text(820, 682, 'GLOBAL TIME TRIAL', {
+      fontFamily: 'Barlow Condensed',
+      fontSize: '20px',
+      fontStyle: '700',
+      color: '#37e5dc',
+      letterSpacing: 1,
+    }).setOrigin(0.5);
+    timeTrial.on('pointerover', () => timeTrial.setFillStyle(0x1a2e3d));
+    timeTrial.on('pointerout', () => timeTrial.setFillStyle(COLORS.panel));
+    timeTrial.on('pointerdown', () => {
+      this.audio.ui();
+      this.scene.start('TimeTrialScene', {
+        carDef: this.carDef,
+        carColor: this.carColor,
+        trackId: this.selectedTrack,
+      });
+    });
+
     const start = this.add.rectangle(1092, 682, 230, 52, COLORS.orange)
       .setInteractive({ useHandCursor: true });
     this.add.text(1092, 682, 'START RACE  →', {

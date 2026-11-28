@@ -28,6 +28,11 @@ export default class ResultsScene extends Phaser.Scene {
     this.driftScore = Number(data?.driftScore || 0);
     this.trackBestScore = Number(data?.trackBestScore || 0);
     this.newTrackRecord = Boolean(data?.newTrackRecord);
+    this.timeTrial = Boolean(data?.timeTrial);
+    this.trackId = data?.trackId || 'tokyo';
+    this.timeTrialRecord = data?.timeTrialRecord || null;
+    this.timeTrialError = data?.timeTrialError || '';
+    this.localBestLap = Number(data?.localBestLap || 0);
 
     // Fallback data for standalone testing
     if (!this.results || this.results.length === 0) {
@@ -51,7 +56,7 @@ export default class ResultsScene extends Phaser.Scene {
     this.createBackground();
 
     // Title 'RACE RESULTS' in Barlow Condensed 56px, gold color
-    this.add.text(640, 68, 'RACE RESULTS', {
+    this.add.text(640, 68, this.timeTrial ? 'TIME TRIAL COMPLETE' : 'RACE RESULTS', {
       fontFamily: 'Barlow Condensed',
       fontSize: '56px',
       fontStyle: '800',
@@ -59,7 +64,8 @@ export default class ResultsScene extends Phaser.Scene {
       letterSpacing: 4,
     }).setOrigin(0.5);
 
-    this.createDriftSummary();
+    if (this.timeTrial) this.createTimeTrialSummary();
+    else this.createDriftSummary();
 
     // Leaderboard list, centered
     this.createLeaderboard();
@@ -70,9 +76,68 @@ export default class ResultsScene extends Phaser.Scene {
     // Keyboard navigation
     this.input.keyboard.on('keydown-ESC', () => this.returnToMenu());
     this.input.keyboard.on('keydown-ENTER', () => {
-      if (this.network) this.startRematch();
+      if (this.timeTrial) this.retryTimeTrial();
+      else if (this.network) this.startRematch();
       else this.returnToMenu();
     });
+  }
+
+  createTimeTrialSummary() {
+    const playerLap = this.results.find(entry => entry.isPlayer)?.lapTimes?.[0] || 0;
+    const globalRank = this.timeTrialRecord?.rank;
+    const globalResult = this.timeTrialError
+      ? 'GLOBAL BOARD OFFLINE'
+      : globalRank === 1
+        ? 'GLOBAL #1!'
+        : globalRank
+          ? `GLOBAL #${globalRank}`
+          : 'RECORD SUBMITTED';
+    const globalColor = this.timeTrialError ? '#ff6b35' : globalRank === 1 ? '#ffd166' : PALETTE.cyan;
+
+    this.add.rectangle(640, 123, 760, 48, PALETTE.panel)
+      .setStrokeStyle(1, this.timeTrialError ? PALETTE.orange : globalRank === 1 ? PALETTE.gold : PALETTE.panelBorder);
+    this.add.text(290, 109, 'YOUR FASTEST LAP', {
+      fontFamily: 'DM Mono',
+      fontSize: '9px',
+      color: PALETTE.muted,
+    });
+    this.add.text(290, 125, this.formatTime(playerLap), {
+      fontFamily: 'Barlow Condensed',
+      fontSize: '20px',
+      fontStyle: '800',
+      color: '#edf3ff',
+    });
+    this.add.text(640, 109, 'LOCAL TRACK BEST', {
+      fontFamily: 'DM Mono',
+      fontSize: '9px',
+      color: PALETTE.muted,
+    }).setOrigin(0.5, 0);
+    this.add.text(640, 125, this.formatTime(this.localBestLap), {
+      fontFamily: 'Barlow Condensed',
+      fontSize: '20px',
+      fontStyle: '800',
+      color: PALETTE.text,
+    }).setOrigin(0.5, 0);
+    this.add.text(990, 109, 'GLOBAL POSITION', {
+      fontFamily: 'DM Mono',
+      fontSize: '9px',
+      color: PALETTE.muted,
+    }).setOrigin(1, 0);
+    this.add.text(990, 125, globalResult, {
+      fontFamily: 'Barlow Condensed',
+      fontSize: '18px',
+      fontStyle: '800',
+      color: globalColor,
+    }).setOrigin(1, 0);
+    if (this.timeTrialError) {
+      this.add.text(640, 152, this.timeTrialError, {
+        fontFamily: 'DM Mono',
+        fontSize: '10px',
+        color: '#ff6b35',
+        wordWrap: { width: 720 },
+        align: 'center',
+      }).setOrigin(0.5, 0);
+    }
   }
 
   createDriftSummary() {
@@ -322,6 +387,10 @@ export default class ResultsScene extends Phaser.Scene {
   }
 
   createButtons() {
+    if (this.timeTrial) {
+      this.createTimeTrialButtons();
+      return;
+    }
     const hasNetwork = Boolean(this.network);
 
     if (hasNetwork) {
@@ -397,6 +466,57 @@ export default class ResultsScene extends Phaser.Scene {
     }
   }
 
+  createTimeTrialButtons() {
+    const back = this.add.rectangle(520, 645, 260, 52, PALETTE.panel)
+      .setStrokeStyle(1, PALETTE.panelBorder)
+      .setInteractive({ useHandCursor: true });
+    const backLabel = this.add.text(520, 645, 'GLOBAL TIMES', {
+      fontFamily: 'Barlow Condensed',
+      fontSize: '22px',
+      fontStyle: '700',
+      color: PALETTE.text,
+      letterSpacing: 1,
+    }).setOrigin(0.5);
+    back.on('pointerover', () => back.setStrokeStyle(1, PALETTE.cyan));
+    back.on('pointerout', () => back.setStrokeStyle(1, PALETTE.panelBorder));
+    back.on('pointerdown', () => this.returnToTimeTrials());
+
+    const retry = this.add.rectangle(810, 645, 260, 52, PALETTE.orange)
+      .setInteractive({ useHandCursor: true });
+    this.add.text(810, 645, 'RACE AGAIN  →', {
+      fontFamily: 'Barlow Condensed',
+      fontSize: '22px',
+      fontStyle: '700',
+      color: '#090c12',
+      letterSpacing: 1,
+    }).setOrigin(0.5);
+    retry.on('pointerover', () => retry.setFillStyle(0xff895d));
+    retry.on('pointerout', () => retry.setFillStyle(PALETTE.orange));
+    retry.on('pointerdown', () => this.retryTimeTrial());
+    this.timeTrialBackButton = back;
+    this.timeTrialBackLabel = backLabel;
+  }
+
+  returnToTimeTrials() {
+    this.audio.ui();
+    this.scene.start('TimeTrialScene', {
+      carDef: this.carDef,
+      carColor: this.carColor,
+      trackId: this.trackId,
+    });
+  }
+
+  retryTimeTrial() {
+    this.audio.ui();
+    this.scene.start('RaceScene', {
+      carDef: this.carDef,
+      carColor: this.carColor,
+      trackId: this.trackId,
+      totalLaps: 1,
+      timeTrial: true,
+    });
+  }
+
   startRematch() {
     this.audio.ui();
     this.scene.start('LobbyScene', {
@@ -408,6 +528,10 @@ export default class ResultsScene extends Phaser.Scene {
 
   returnToMenu() {
     this.audio.ui();
+    if (this.timeTrial) {
+      this.returnToTimeTrials();
+      return;
+    }
     if (this.network) {
       this.network.destroy();
       this.network = null;
