@@ -118,7 +118,7 @@ export default class MenuScene extends Phaser.Scene {
       this.audio.ui();
     });
 
-    this.add.text(80, 690, 'WASD / ARROWS  DRIVE    SPACE  DRIFT    SHIFT  NITRO', {
+    this.add.text(80, 690, 'A / D OR ARROWS  TURN    SPACE  DRIFT    AUTO ACCEL', {
       fontFamily: 'Arial, sans-serif',
       fontSize: '10px',
       color: '#65728a',

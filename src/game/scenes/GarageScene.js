@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { CAR_DEFS, COLOR_OPTIONS } from '../data/cars.js';
 import { getSharedAudio } from '../systems/AudioSystem.js';
-import { TRACK_PRESETS } from '../systems/TrackSystem.js';
 
 const PALETTE = {
   ink: 0x090c12,
@@ -23,6 +22,7 @@ export default class GarageScene extends Phaser.Scene {
   init(data = {}) {
     this.initialCarId = data.carDef?.id;
     this.initialCarColor = data.carColor;
+    this.initialTrackId = data.trackId;
   }
 
   create() {
@@ -33,7 +33,7 @@ export default class GarageScene extends Phaser.Scene {
     this.selectedCarIndex = Math.max(0, CAR_DEFS.findIndex(car => car.id === this.initialCarId));
     const selectedCar = CAR_DEFS[this.selectedCarIndex];
     this.selectedColor = this.initialCarColor ?? selectedCar.color;
-    this.selectedTrack = 'tokyo';
+    this.selectedTrack = this.initialTrackId || 'tokyo';
 
     this.cameras.main.setBackgroundColor(PALETTE.ink);
 
@@ -54,7 +54,6 @@ export default class GarageScene extends Phaser.Scene {
 
     // Right side: Large car preview + color picker + details
     this.createLargePreview();
-    this.createTrackPicker();
 
     // Navigation buttons
     this.createNavButtons();
@@ -237,45 +236,6 @@ export default class GarageScene extends Phaser.Scene {
     this.largeStatsGfx.setPosition(this.previewX - 180, 532);
 
     this.updatePreview();
-  }
-
-  createTrackPicker() {
-    this.add.text(this.previewX, 568, 'CHOOSE YOUR CIRCUIT', {
-      fontFamily: 'DM Mono',
-      fontSize: '10px',
-      color: PALETTE.muted,
-      letterSpacing: 2,
-    }).setOrigin(0.5);
-
-    this.trackButtons = [];
-    TRACK_PRESETS.forEach((track, index) => {
-      const x = this.previewX - 150 + index * 150;
-      const button = this.add.rectangle(x, 598, 136, 34, PALETTE.panel)
-        .setStrokeStyle(1, PALETTE.panelBorder)
-        .setInteractive({ useHandCursor: true });
-      const label = this.add.text(x, 598, track.name.toUpperCase(), {
-        fontFamily: 'DM Mono',
-        fontSize: '9px',
-        color: PALETTE.muted,
-      }).setOrigin(0.5);
-
-      button.on('pointerdown', () => {
-        this.selectedTrack = track.id;
-        this.audio.ui();
-        this.updateTrackButtons();
-      });
-      this.trackButtons.push({ button, label, track });
-    });
-    this.updateTrackButtons();
-  }
-
-  updateTrackButtons() {
-    this.trackButtons.forEach(({ button, label, track }) => {
-      const selected = track.id === this.selectedTrack;
-      button.setFillStyle(selected ? PALETTE.orange : PALETTE.panel);
-      button.setStrokeStyle(1, selected ? PALETTE.orange : PALETTE.panelBorder);
-      label.setColor(selected ? '#090c12' : PALETTE.muted);
-    });
   }
 
   createColorPicker() {
@@ -528,12 +488,10 @@ export default class GarageScene extends Phaser.Scene {
 
   confirmSelection() {
     this.audio.ui();
-    const selectedCarDef = CAR_DEFS[this.selectedCarIndex];
-    this.scene.start('RaceScene', {
-      carDef: selectedCarDef,
+    this.scene.start('TrackSelectScene', {
+      carDef: CAR_DEFS[this.selectedCarIndex],
       carColor: this.selectedColor,
       trackId: this.selectedTrack,
-      totalLaps: 3,
     });
   }
 
