@@ -10,7 +10,7 @@ export default class HUD {
     const right = width - 160;
 
     // ─── TOP-LEFT STATS PANEL ───
-    const panel = scene.add.rectangle(20, 18, 340, 105, 0x090c12, 0.88).setOrigin(0).setStrokeStyle(1, 0x2b394e);
+    const panel = scene.add.rectangle(20, 18, 370, 126, 0x090c12, 0.88).setOrigin(0).setStrokeStyle(1, 0x2b394e);
     this.elements.push(panel);
 
     this.elements.push(scene.add.text(36, 26, 'DRIFT SCORE', { fontFamily: 'DM Mono', fontSize: '10px', color: '#8390a8' }));
@@ -21,10 +21,11 @@ export default class HUD {
     this.positionText = scene.add.text(145, 80, 'POS  1 / 4', { fontFamily: 'DM Mono', fontSize: '12px', fontStyle: '700', color: '#ffd166' });
     this.elements.push(this.lapText, this.positionText);
 
-    this.elements.push(scene.add.text(230, 26, 'LAP TIME', { fontFamily: 'DM Mono', fontSize: '10px', color: '#8390a8' }));
-    this.timerText = scene.add.text(230, 42, '00:00.000', { fontFamily: 'DM Mono', fontSize: '14px', fontStyle: '500', color: '#37e5dc' });
-    this.bestText = scene.add.text(230, 78, 'BEST  --:--.---', { fontFamily: 'DM Mono', fontSize: '11px', color: '#8390a8' });
-    this.elements.push(this.timerText, this.bestText);
+    this.elements.push(scene.add.text(220, 26, 'LAP TIME', { fontFamily: 'DM Mono', fontSize: '9px', color: '#8390a8' }));
+    this.timerText = scene.add.text(220, 40, '00:00.000', { fontFamily: 'DM Mono', fontSize: '12px', fontStyle: '500', color: '#37e5dc' });
+    this.lastLapText = scene.add.text(220, 62, 'LAST  --:--.---', { fontFamily: 'DM Mono', fontSize: '9px', color: '#8390a8' });
+    this.bestText = scene.add.text(220, 82, 'BEST  --:--.---', { fontFamily: 'DM Mono', fontSize: '9px', color: '#8390a8' });
+    this.elements.push(this.timerText, this.lastLapText, this.bestText);
 
     // ─── TOP-RIGHT MINIMAP PANEL ───
     this.minimapX = right;
@@ -93,7 +94,7 @@ export default class HUD {
     this.elements.push(this.driftScorePopup, this.notification, this.countdown, this.pauseText);
 
     // ─── CONTROLS LEGEND ───
-    this.controlsHelp = scene.add.text(205, 688, 'WASD DRIVE   •   SPACE DRIFT   •   SHIFT NITRO   •   ESC PAUSE', {
+    this.controlsHelp = scene.add.text(205, 688, 'A / D OR ← / →  TURN   •   SPACE  DRIFT   •   ESC  PAUSE', {
       fontFamily: 'DM Mono', fontSize: '11px', color: '#7b879b',
     });
     this.elements.push(this.controlsHelp);
@@ -102,6 +103,15 @@ export default class HUD {
 
     this.lastComboMultiplier = 1;
     this.isComboTweenRunning = false;
+  }
+
+  setLastLap(lapTime, previousLap, isBest) {
+    const comparison = previousLap === null
+      ? ''
+      : `  ${lapTime < previousLap ? '-' : '+'}${Math.abs(lapTime - previousLap).toFixed(2)}s`;
+    this.lastLapText
+      .setText(`LAST  ${this.formatTimeMs(lapTime)}${isBest ? '  BEST!' : comparison}`)
+      .setColor(isBest ? '#ffd166' : '#8390a8');
   }
 
   drawStaticGauge() {
@@ -118,9 +128,9 @@ export default class HUD {
     gfx.arc(cx, cy, r, Phaser.Math.DegToRad(210), Phaser.Math.DegToRad(330), false);
     gfx.strokePath();
 
-    // Ticks at 0, 50, 100, 150, 200, 250, 300 km/h
-    for (let kmh = 0; kmh <= 300; kmh += 50) {
-      const ratio = kmh / 300;
+    // Ticks at 0–140 km/h.
+    for (let kmh = 0; kmh <= 140; kmh += 20) {
+      const ratio = kmh / 140;
       const deg = 210 + ratio * 120;
       const rad = Phaser.Math.DegToRad(deg);
       const isMajor = kmh % 100 === 0;
@@ -143,8 +153,8 @@ export default class HUD {
     gfx.clear();
 
     const kmh = Math.round(speed * 0.42);
-    const clampedKmh = Phaser.Math.Clamp(kmh, 0, 320);
-    const ratio = Phaser.Math.Clamp(clampedKmh / 300, 0, 1.1);
+    const clampedKmh = Phaser.Math.Clamp(kmh, 0, 140);
+    const ratio = clampedKmh / 140;
 
     const startDeg = 210;
     const needleDeg = startDeg + ratio * 120;
@@ -155,7 +165,7 @@ export default class HUD {
 
     // Active speed arc
     if (ratio > 0.02) {
-      gfx.lineStyle(5, kmh > 240 ? 0xff273f : kmh > 150 ? 0xff6b35 : 0x37e5dc, 0.85);
+      gfx.lineStyle(5, kmh > 120 ? 0xff273f : kmh > 80 ? 0xff6b35 : 0x37e5dc, 0.85);
       gfx.beginPath();
       gfx.arc(cx, cy, this.gaugeRadius, Phaser.Math.DegToRad(startDeg), needleRad, false);
       gfx.strokePath();
