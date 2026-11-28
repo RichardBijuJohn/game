@@ -10,7 +10,7 @@ export default class HUD {
     const right = width - 160;
 
     // ─── TOP-LEFT STATS PANEL ───
-    const panel = scene.add.rectangle(20, 18, 370, 126, 0x090c12, 0.88).setOrigin(0).setStrokeStyle(1, 0x2b394e);
+    const panel = scene.add.rectangle(20, 18, 370, 146, 0x090c12, 0.88).setOrigin(0).setStrokeStyle(1, 0x2b394e);
     this.elements.push(panel);
 
     this.elements.push(scene.add.text(36, 26, 'DRIFT SCORE', { fontFamily: 'DM Mono', fontSize: '10px', color: '#8390a8' }));
@@ -26,6 +26,15 @@ export default class HUD {
     this.lastLapText = scene.add.text(220, 62, 'LAST  --:--.---', { fontFamily: 'DM Mono', fontSize: '9px', color: '#8390a8' });
     this.bestText = scene.add.text(220, 82, 'BEST  --:--.---', { fontFamily: 'DM Mono', fontSize: '9px', color: '#8390a8' });
     this.elements.push(this.timerText, this.lastLapText, this.bestText);
+
+    this.elements.push(scene.add.text(36, 108, 'DRIFT MEDAL', {
+      fontFamily: 'DM Mono', fontSize: '9px', color: '#8390a8',
+    }));
+    this.challengeText = scene.add.text(220, 108, 'BRONZE  0 / 0', {
+      fontFamily: 'DM Mono', fontSize: '9px', color: '#ff6b35',
+    });
+    this.challengeBar = scene.add.graphics();
+    this.elements.push(this.challengeText, this.challengeBar);
 
     // ─── TOP-RIGHT MINIMAP PANEL ───
     this.minimapX = right;
@@ -264,7 +273,7 @@ export default class HUD {
     this.elements.push(button);
   }
 
-  update(car, score, lap, lapTime, bestLap, position, totalPlayers = 4, trackPoints = null, remoteCars = null) {
+  update(car, score, lap, lapTime, bestLap, position, totalPlayers = 4, trackPoints = null, remoteCars = null, medalThresholds = null) {
     const kmh = Math.round(car.speed * 0.42);
 
     this.speedText.setText(String(kmh).padStart(3, '0'));
@@ -274,6 +283,7 @@ export default class HUD {
     this.bestText.setText(`BEST  ${bestLap ? this.formatTimeMs(bestLap) : '--:--.---'}`);
     this.positionText.setText(`POS  ${position} / ${totalPlayers}`);
     this.lapText.setText(`LAP  ${Math.min(lap, this.totalLaps)} / ${this.totalLaps}`);
+    this.updateDriftChallenge(score, medalThresholds);
 
     // Speedometer needle and arc
     this.drawGauge(car.speed);
@@ -308,6 +318,34 @@ export default class HUD {
         this.driftScorePopup.setAlpha(0);
       }
       this.lastComboMultiplier = 1;
+    }
+  }
+
+  updateDriftChallenge(score, thresholds) {
+    if (!thresholds) return;
+    const tiers = [
+      { name: 'BRONZE', score: thresholds.bronze, color: 0xcd7f32 },
+      { name: 'SILVER', score: thresholds.silver, color: 0xb4c2d9 },
+      { name: 'GOLD', score: thresholds.gold, color: 0xffd166 },
+    ];
+    const completed = tiers.filter(tier => score >= tier.score).length;
+    const next = tiers[completed];
+    const previousScore = completed > 0 ? tiers[completed - 1].score : 0;
+    const progress = next
+      ? Phaser.Math.Clamp((score - previousScore) / (next.score - previousScore), 0, 1)
+      : 1;
+
+    this.challengeText
+      .setText(next
+        ? `${next.name}  ${Math.floor(score).toLocaleString()} / ${next.score.toLocaleString()}`
+        : 'GOLD MEDAL EARNED')
+      .setColor(next ? `#${next.color.toString(16).padStart(6, '0')}` : '#ffd166');
+
+    this.challengeBar.clear();
+    this.challengeBar.fillStyle(0x263244, 1).fillRoundedRect(36, 130, 338, 6, 3);
+    if (progress > 0) {
+      this.challengeBar.fillStyle(next ? next.color : 0xffd166, 1)
+        .fillRoundedRect(36, 130, 338 * progress, 6, 3);
     }
   }
 
