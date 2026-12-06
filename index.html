@@ -10,8 +10,248 @@
   </head>
   <body>
     <main id="game-shell">
-      <div id="game"></div>
-      <div class="vignette"></div>
+      <div id="game" aria-hidden="true"></div>
+      <div id="landing-page" class="landing-page" hidden>
+        <div class="landing-shell">
+          <header class="topbar">
+            <a class="brand" href="#landing-home" data-action="home" aria-label="Drift Legends home">
+              <span class="brand-mark" aria-hidden="true">DL</span>
+              <span class="brand-name">DRIFT <b>LEGENDS</b></span>
+            </a>
+            <button class="nav-toggle" type="button" data-action="nav-toggle" aria-label="Toggle navigation" aria-expanded="false">
+              <span></span><span></span>
+            </button>
+            <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+              <button class="nav-link is-active" type="button" data-action="home">HOME</button>
+              <button class="nav-link" type="button" data-action="garage">GARAGE</button>
+              <button class="nav-link" type="button" data-action="modes-open">GAME MODES</button>
+              <button class="nav-link" type="button" data-action="records-open">LEADERBOARD</button>
+              <button class="nav-link" type="button" data-action="settings-open">SETTINGS</button>
+            </nav>
+            <button class="sound-toggle" type="button" data-action="sound-toggle" aria-pressed="false">
+              <span class="sound-icon" aria-hidden="true">♫</span>
+              <span data-sound-label>SOUND ON</span>
+            </button>
+          </header>
+
+          <section class="hero" id="landing-home" aria-labelledby="hero-title">
+            <div class="hero-copy">
+              <div class="series-line"><span class="live-dot"></span> NIGHT RUN <i></i> ARCADE SERIES 01</div>
+              <p class="hero-kicker">THE CITY IS YOURS AFTER DARK</p>
+              <h1 id="hero-title">OWN THE<br /><span>NIGHT.</span></h1>
+              <p class="hero-tagline">Find your line. Hold the drift.<br class="desktop-break" /> Leave them behind.</p>
+              <div class="hero-actions">
+                <button class="button button-primary" type="button" data-action="garage">
+                  <span>ENTER THE GARAGE</span><span class="button-arrow" aria-hidden="true">↗</span>
+                </button>
+                <button class="button button-secondary" type="button" data-action="howto-open">HOW TO PLAY</button>
+              </div>
+              <div class="hero-footnote"><span class="keycap">ENTER</span> BUILD YOUR RIDE <span class="footnote-divider"></span> SOLO OR MULTIPLAYER</div>
+            </div>
+
+            <div class="hero-art" aria-label="Animated night circuit showcase">
+              <div class="art-caption art-caption-top"><span>FEATURED CIRCUIT</span><b>TOKYO DOCKS</b></div>
+              <div class="track-frame">
+                <svg class="track-art" viewBox="0 0 1000 620" role="img" aria-labelledby="track-title track-desc">
+                  <title id="track-title">Tokyo Docks night circuit</title>
+                  <desc id="track-desc">An orange sports car drifts around a floodlit street circuit.</desc>
+                  <defs>
+                    <pattern id="track-grid" width="46" height="46" patternUnits="userSpaceOnUse">
+                      <path d="M46 0H0V46" fill="none" stroke="#8ba0b5" stroke-opacity=".09" stroke-width="1" />
+                    </pattern>
+                    <linearGradient id="track-road" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#333a43" />
+                      <stop offset=".48" stop-color="#202731" />
+                      <stop offset="1" stop-color="#303741" />
+                    </linearGradient>
+                    <radialGradient id="track-light">
+                      <stop offset="0" stop-color="#ff7047" stop-opacity=".8" />
+                      <stop offset="1" stop-color="#ff7047" stop-opacity="0" />
+                    </radialGradient>
+                    <filter id="road-glow" x="-30%" y="-30%" width="160%" height="160%">
+                      <feGaussianBlur stdDeviation="11" />
+                    </filter>
+                    <path id="track-route" d="M116 374 C78 290 113 190 207 151 C289 117 370 126 433 151 C492 174 526 176 584 143 C671 93 785 101 844 169 C898 232 886 294 827 330 C771 365 783 399 849 429 C919 461 905 521 831 536 C731 557 662 510 565 518 C464 526 400 563 308 540 C215 517 202 469 249 426 C291 388 273 337 228 344 C184 351 151 404 116 374Z" />
+                  </defs>
+                  <rect width="1000" height="620" fill="#0b1119" />
+                  <rect width="1000" height="620" fill="url(#track-grid)" />
+                  <g class="dockyard" fill="#17212b" stroke="#293542" stroke-width="2">
+                    <path d="M154 248h94v44h-94zM267 218h98v41h-98zM359 250h58v32h-58zM567 242h83v36h-83zM680 219h110v50H680z" />
+                    <path d="M245 446h80v42h-80zM352 463h100v38h-100zM593 454h89v44h-89zM697 444h96v37h-96z" />
+                    <path d="M120 293h52v40h-52zM814 262h62v37h-62zM116 437h62v35h-62zM823 375h63v34h-63z" />
+                  </g>
+                  <g class="dockyard-lights" fill="#77dce0">
+                    <circle cx="185" cy="270" r="3" /><circle cx="295" cy="237" r="3" /><circle cx="613" cy="261" r="3" />
+                    <circle cx="733" cy="237" r="3" /><circle cx="285" cy="464" r="3" /><circle cx="628" cy="473" r="3" />
+                    <circle cx="850" cy="281" r="3" /><circle cx="145" cy="454" r="3" />
+                  </g>
+                  <use href="#track-route" class="track-halo" />
+                  <use href="#track-route" class="track-shoulder" />
+                  <use href="#track-route" class="track-road" />
+                  <use href="#track-route" class="track-edge" />
+                  <use href="#track-route" class="track-flow" />
+                  <use href="#track-route" class="track-centerline" />
+                  <g class="track-skids">
+                    <path d="M792 309c-24 13-27 30-7 43m19-51c-18 17-17 32 4 41" />
+                    <path d="M239 352c22 16 24 33 8 51m-17-44c17 18 15 34-3 49" />
+                    <path d="M846 419c-18 16-14 32 10 43m-20-45c-10 15-6 28 13 38" />
+                  </g>
+                  <g class="track-pit">
+                    <path d="M456 140l42-46h111l30 17" fill="none" stroke="#64717d" stroke-width="2" />
+                    <path d="M474 127l20-22h103l23 13" fill="none" stroke="#89929a" stroke-width="1" stroke-dasharray="5 6" />
+                    <text x="518" y="91">PIT LANE</text>
+                    <text x="120" y="321">START / FINISH</text>
+                  </g>
+                  <g class="start-line" transform="translate(116 374) rotate(-25)">
+                    <rect x="-7" y="-35" width="14" height="70" fill="#eff3f4" />
+                    <path d="M-7-26H7M-7-12H7M-7 2H7M-7 16H7M-7 30H7" stroke="#101720" stroke-width="7" />
+                  </g>
+                  <g class="smoke-bank">
+                    <circle cx="785" cy="318" r="19" /><circle cx="801" cy="304" r="12" />
+                    <circle cx="252" cy="405" r="17" /><circle cx="267" cy="393" r="10" />
+                    <circle cx="850" cy="446" r="15" /><circle cx="864" cy="436" r="9" />
+                  </g>
+                  <g class="track-car" id="track-car" aria-hidden="true">
+                    <ellipse class="car-shadow" cx="0" cy="5" rx="50" ry="25" />
+                    <g class="car-wheels">
+                      <rect x="-31" y="-24" width="19" height="9" rx="3" /><rect x="17" y="-24" width="19" height="9" rx="3" />
+                      <rect x="-31" y="15" width="19" height="9" rx="3" /><rect x="17" y="15" width="19" height="9" rx="3" />
+                    </g>
+                    <path class="car-body" d="M43 0 31-15 18-21-19-20-35-13-41-6-42 6-35 13-19 20 18 21 31 15Z" />
+                    <path class="car-roof" d="M19-14 27-9 29 0 27 9 19 14-14 14-22 8-23-8-14-14Z" />
+                    <path class="car-glass" d="M12-11 20-8 22 0 20 8 12 11 4 9 2-9ZM-16-10-6-12-2-8-2 8-6 12-16 10-19 6-19-6Z" />
+                    <path class="car-highlight" d="M-29-14-15-17M-29 14-15 17" />
+                    <path class="car-lights" d="M35-12h5v7h-5zM35 5h5v7h-5z" />
+                    <path class="car-tail" d="M-39-10h5v6h-5zM-39 4h5v6h-5z" />
+                  </g>
+                  <g class="track-markers">
+                    <circle cx="116" cy="374" r="5" /><circle cx="843" cy="169" r="4" /><circle cx="565" cy="518" r="4" />
+                  </g>
+                </svg>
+                <div class="track-coordinate coord-a">35° 39' N <i></i> 139° 45' E</div>
+                <div class="track-coordinate coord-b">DOCK SECTOR <b>06</b></div>
+              </div>
+              <div class="art-caption art-caption-bottom">
+                <span>10 CIRCUITS</span><i></i><span>SOLO + MULTIPLAYER</span><b>01 / 10</b>
+              </div>
+            </div>
+          </section>
+
+          <section class="stats-section" aria-label="Your racing stats">
+            <div class="section-heading">
+              <div><span class="section-kicker">DRIVER PROFILE</span><h2>YOUR RECORD</h2></div>
+              <span class="profile-id">LOCAL PROFILE <b>///</b> SAVED ON THIS DEVICE</span>
+            </div>
+            <div class="stats-grid">
+              <article class="stat-card stat-card-primary">
+                <span class="stat-icon" aria-hidden="true">↗</span>
+                <span class="stat-label">PERSONAL BEST</span>
+                <strong class="stat-value" data-stat="best-score">—</strong>
+                <span class="stat-note" data-stat-note="best-score">Set your first score</span>
+              </article>
+              <article class="stat-card">
+                <span class="stat-icon" aria-hidden="true">◷</span>
+                <span class="stat-label">BEST LAP</span>
+                <strong class="stat-value" data-stat="best-lap">--:--.---</strong>
+                <span class="stat-note" data-stat-note="best-lap">Complete your first lap</span>
+              </article>
+              <article class="stat-card">
+                <span class="stat-icon" aria-hidden="true">▤</span>
+                <span class="stat-label">RACES COMPLETED</span>
+                <strong class="stat-value" data-stat="races">0</strong>
+                <span class="stat-note" data-stat-note="races">Your story starts here</span>
+              </article>
+              <article class="stat-card">
+                <span class="stat-icon" aria-hidden="true">⌁</span>
+                <span class="stat-label">HIGHEST COMBO</span>
+                <strong class="stat-value" data-stat="combo">—</strong>
+                <span class="stat-note" data-stat-note="combo">Link your first drift</span>
+              </article>
+            </div>
+          </section>
+
+          <section class="lower-grid" aria-label="Featured route and controls">
+            <article class="featured-route">
+              <div class="featured-copy">
+                <span class="section-kicker">FEATURED CIRCUIT</span>
+                <h2 data-featured-name>TOKYO DOCKS</h2>
+                <p data-featured-description>Wide waterfront sweepers and one tight hairpin.</p>
+                <div class="route-meta">
+                  <span><b data-featured-length>—</b> DISTANCE</span>
+                  <span><b data-featured-turns>—</b> TURNS</span>
+                  <span><b data-featured-difficulty>BALANCED</b> CLASS</span>
+                </div>
+              </div>
+              <button class="route-button" type="button" data-action="featured-race">TAKE THE ROUTE <span aria-hidden="true">↗</span></button>
+              <div class="route-watermark" aria-hidden="true">TOKYO</div>
+            </article>
+            <aside class="controls-card">
+              <div class="controls-heading"><span class="section-kicker">QUICK BRIEFING</span><span class="briefing-dot"></span></div>
+              <h2>READY, DRIVER?</h2>
+              <div class="control-row"><span>STEER</span><kbd>A</kbd><kbd>D</kbd><i>or</i><kbd>←</kbd><kbd>→</kbd></div>
+              <div class="control-row"><span>HAND BRAKE</span><kbd class="wide-key">SPACE</kbd></div>
+              <button class="text-button" type="button" data-action="howto-open">VIEW FULL CONTROLS <span aria-hidden="true">→</span></button>
+            </aside>
+          </section>
+
+          <footer class="landing-footer">
+            <span>DRIFT LEGENDS <i>///</i> BUILT FOR THE LATE SHIFT</span>
+            <span>NO SHORTCUTS. JUST CLEAN LINES.</span>
+          </footer>
+        </div>
+
+        <dialog class="game-dialog" id="modes-dialog" aria-labelledby="modes-title">
+          <button class="dialog-close" type="button" data-action="dialog-close" aria-label="Close">×</button>
+          <span class="section-kicker">CHOOSE YOUR LINE</span>
+          <h2 id="modes-title">GAME MODES</h2>
+          <p>Pick a way in. Your car and circuit are ready when you are.</p>
+          <div class="mode-options">
+            <button class="mode-option" type="button" data-action="solo-mode">
+              <span class="mode-number">01</span><span><b>SOLO CIRCUIT</b><small>Race the field. Own your best lap.</small></span><i>↗</i>
+            </button>
+            <button class="mode-option" type="button" data-action="multiplayer-mode">
+              <span class="mode-number">02</span><span><b>MULTIPLAYER</b><small>Create a room or join your crew.</small></span><i>↗</i>
+            </button>
+          </div>
+        </dialog>
+
+        <dialog class="game-dialog" id="records-dialog" aria-labelledby="records-title">
+          <button class="dialog-close" type="button" data-action="dialog-close" aria-label="Close">×</button>
+          <span class="section-kicker">LOCAL PROFILE / PERSONAL TIMES</span>
+          <h2 id="records-title">LEADERBOARD</h2>
+          <p>Your best laps, saved on this device. Set a time to enter the board.</p>
+          <div class="records-list" data-records-list></div>
+        </dialog>
+
+        <dialog class="game-dialog" id="settings-dialog" aria-labelledby="settings-title">
+          <button class="dialog-close" type="button" data-action="dialog-close" aria-label="Close">×</button>
+          <span class="section-kicker">TUNE YOUR EXPERIENCE</span>
+          <h2 id="settings-title">SETTINGS</h2>
+          <div class="setting-row">
+            <span><b>GAME AUDIO</b><small>Sound effects and engine audio</small></span>
+            <button class="setting-toggle" type="button" data-action="sound-toggle" aria-pressed="false"><span data-sound-label>SOUND ON</span></button>
+          </div>
+          <label class="volume-setting">
+            <span><b>MASTER VOLUME</b><output data-volume-label>32%</output></span>
+            <input type="range" min="0" max="1" step="0.01" value="0.32" data-volume-slider aria-label="Master volume" />
+          </label>
+        </dialog>
+
+        <dialog class="game-dialog" id="howto-dialog" aria-labelledby="howto-title">
+          <button class="dialog-close" type="button" data-action="dialog-close" aria-label="Close">×</button>
+          <span class="section-kicker">BEFORE YOU DROP IN</span>
+          <h2 id="howto-title">HOW TO PLAY</h2>
+          <p>Acceleration is automatic. Keep your line, then use the hand brake to swing the rear and build your drift score.</p>
+          <div class="control-guide">
+            <div><kbd>A</kbd><kbd>D</kbd><span>Steer left / right</span></div>
+            <div><kbd>←</kbd><kbd>→</kbd><span>Alternate steering</span></div>
+            <div><kbd class="wide-key">SPACE</kbd><span>Hand brake and drift</span></div>
+            <div><kbd>R</kbd><span>Reset your car</span></div>
+            <div><kbd>ESC</kbd><span>Pause or resume</span></div>
+          </div>
+          <button class="button button-primary dialog-cta" type="button" data-action="garage"><span>BUILD YOUR RIDE</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+        </dialog>
+      </div>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>
