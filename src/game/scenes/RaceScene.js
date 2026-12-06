@@ -4,7 +4,6 @@ import Car from '../objects/Car.js';
 import { CAR_DEFS } from '../data/cars.js';
 import HUD from '../ui/HUD.js';
 import { getSharedAudio } from '../systems/AudioSystem.js';
-import { getDriverProfile, submitLapRecord } from '../systems/LeaderboardSystem.js';
 
 export default class RaceScene extends Phaser.Scene {
   constructor() {
@@ -56,8 +55,7 @@ export default class RaceScene extends Phaser.Scene {
     this.syncFrame = 0;
 
     this.network = this.gameData.network || null;
-    this.timeTrial = Boolean(this.gameData.timeTrial);
-    this.totalLaps = this.timeTrial ? 1 : (this.gameData.totalLaps || 3);
+    this.totalLaps = this.gameData.totalLaps || 3;
     this.carDef = this.gameData.carDef || CAR_DEFS[0];
     this.carColor = this.gameData.carColor ?? this.carDef.color;
     this.trackId = this.gameData.trackId || 'tokyo';
@@ -92,9 +90,7 @@ export default class RaceScene extends Phaser.Scene {
     this.player.sprite.rotation = startAngle;
     this.lastTrackIndex = this.track.getNearest(start.x, start.y).index;
 
-    if (this.timeTrial) {
-      this.rivals = [];
-    } else if (this.network && this.gameData.players && this.gameData.players.length > 1) {
+    if (this.network && this.gameData.players && this.gameData.players.length > 1) {
       this.rivals = [];
       const others = this.gameData.players.filter(p => p.id !== this.network.myId);
       others.forEach((p, idx) => {
@@ -439,25 +435,14 @@ export default class RaceScene extends Phaser.Scene {
     });
   }
 
-  async endRace() {
+  endRace() {
     if (this.ending) return;
     this.ending = true;
 
-    let timeTrialRecord = null;
-    let timeTrialError = '';
-    if (this.timeTrial && this.player.lapTimes.length > 0) {
-      try {
-        const fastestLap = Math.min(...this.player.lapTimes);
-        timeTrialRecord = await submitLapRecord(this.trackId, fastestLap);
-      } catch (error) {
-        timeTrialError = error.message;
-      }
-    }
-
     const list = [];
     list.push({
-      id: this.network ? this.network.myId : (this.timeTrial ? getDriverProfile().playerId : 'player'),
-      name: this.network ? this.network.playerName : (this.timeTrial ? getDriverProfile().playerName : 'Player'),
+      id: this.network ? this.network.myId : 'player',
+      name: this.network ? this.network.playerName : 'Player',
       finishTime: this.player.finishTime || this.elapsed,
       lapTimes: this.player.lapTimes,
       carDef: this.carDef,
@@ -513,11 +498,6 @@ export default class RaceScene extends Phaser.Scene {
       driftScore,
       trackBestScore: this.trackBestScore,
       newTrackRecord,
-      timeTrial: this.timeTrial,
-      trackId: this.trackId,
-      timeTrialRecord,
-      timeTrialError,
-      localBestLap: this.bestLap,
     });
   }
 
